@@ -9,10 +9,10 @@ when one exists. It also marks designs from ongoing work and designs made only
 to test the package.
 
 ```{python}
+from pypanelsim import designs
+
 import matplotlib.pyplot as plt
 import numpy as np
-
-from pypanelsim import designs
 ```
 
 ## At a glance
@@ -31,14 +31,11 @@ from pypanelsim import designs
 Baker's design shows why a two-way fixed-effects coefficient can differ from the
 average effect when cohorts adopt at different times and their effects grow at
 different rates. States enter one of three cohorts, untreated outcomes contain
-state and year effects, and each cohort has its own linear effect path. The
+unit and year effects, and each cohort has its own linear effect path. The
 simulation records cohort-event effects and the treated-cell ATT.
 
 ```{python}
-baker_panel = designs.baker(
-    config=designs.BakerPanelConfig(n_units=200),
-    seed=42,
-)
+baker_panel = designs.baker(config=designs.BakerConfig(n_units=200)).simulate(seed=42)
 print(baker_panel.shape, round(baker_panel.true_att, 3))
 ```
 
@@ -55,14 +52,12 @@ patterns of cohort differences. Untreated outcomes include fixed effects,
 trends, periodic components, and correlated errors.
 
 ```{python}
-print(designs.available_ftest_temporal_designs())
-print(designs.available_ftest_cohort_designs())
+print(designs.variants("ftest_temporal"))
+print(designs.variants("ftest_cohort"))
 
 ftest_panel = designs.ftest_cohort(
-    "selection_on_gains",
-    config=designs.FTestCohortConfig(n_units=240),
-    seed=42,
-)
+    "selection_on_gains", config=designs.FTestCohortConfig(n_units=240)
+).simulate(seed=42)
 print(ftest_panel.truth.att_by_cohort()["att"])
 ```
 
@@ -81,13 +76,11 @@ Untreated outcomes combine fixed effects, periodic time effects, and errors
 correlated across units and time.
 
 ```{python}
-print(designs.available_lepskii_designs())
+print(designs.variants("lepskii"))
 
 lepskii_panel = designs.lepskii(
-    "tensor_blocks",
-    config=designs.LepskiiPanelConfig(n_units=360),
-    seed=42,
-)
+    "tensor_blocks", config=designs.LepskiiConfig(n_units=360)
+).simulate(seed=42)
 cells = lepskii_panel.truth.cohort_event(event_times=(-2, -1, 0, 1, 2))
 print(cells.keys())
 ```
@@ -103,13 +96,12 @@ cover linear and nonlinear conditional trends, stable and unstable latent
 trends, and clustered ARMA outcomes.
 
 ```{python}
-print(designs.available_att_dml_designs())
+print(designs.variants("att_dml"))
 
 conditional_panel = designs.att_dml(
     "conditional_parallel_trends_nonlinear",
     config=designs.ATTDMConditionalConfig(n_units=500),
-    seed=42,
-)
+).simulate(seed=42)
 print(conditional_panel.unit_covariate_names[:5])
 ```
 
@@ -128,11 +120,10 @@ changing unit, time, or cohort-time structure.
 
 ```{python}
 compression_panel = designs.regression_compression(
-    config=designs.RegressionCompressionConfig(n_units=400),
-    seed=42,
-)
+    config=designs.RegressionCompressionConfig(n_units=400)
+).simulate(seed=42)
 print(compression_panel.shape)
-print(designs.available_anscombe_designs())
+print(designs.variants("anscombe"))
 ```
 
 The family follows [Large Scale Longitudinal
@@ -147,9 +138,8 @@ effects, factors, time-series persistence, and sparse donor structure.
 
 ```{python}
 composite_panel = designs.gsynth_composite(
-    config=designs.GSynthCompositeConfig(n_control=80, n_treated=20),
-    seed=42,
-)
+    config=designs.GSynthCompositeConfig(n_control=80, n_treated=20)
+).simulate(seed=42)
 print(composite_panel.metadata["outcome"]["model"])
 ```
 
@@ -165,7 +155,6 @@ adoption time so treatment timing and untreated structure can be read together.
 #| label: fig-research-design-gallery
 #| fig-cap: "Observed outcome matrices from six research-motivated design families."
 #| fig-alt: "Six heatmaps compare observed outcome structure across the Baker, F-test, Lepskii, conditional-trend, large-panel, and composite design families."
-
 gallery = {
     "Baker dynamic effects": baker_panel,
     "F-test cohort effects": ftest_panel,

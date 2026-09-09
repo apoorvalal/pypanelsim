@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .._validation import integer
 from ..assignments import FixedCohort
 from ..core import Dimensions
 from ..effects import LinearRamp
@@ -32,6 +33,11 @@ class GSynthCompositeConfig:
     noise_scale: float = 0.6
 
     def __post_init__(self) -> None:
+        integer("n_control", self.n_control, minimum=None)
+        integer("n_treated", self.n_treated, minimum=None)
+        integer("n_pre", self.n_pre, minimum=None)
+        integer("n_post", self.n_post, minimum=None)
+        integer("factor_rank", self.factor_rank, minimum=None)
         for name in ("n_control", "n_treated", "n_pre", "n_post", "factor_rank"):
             if getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be positive")

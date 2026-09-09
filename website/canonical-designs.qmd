@@ -10,7 +10,7 @@ different forms of panel dependence.
 
 ## Common structure
 
-`CanonicalPanelConfig` defines the sample:
+`CanonicalConfig` defines the sample:
 
 - 160 control and 40 treated units by default;
 - 40 pre-treatment and 10 post-treatment periods;
@@ -19,12 +19,13 @@ different forms of panel dependence.
 - Gaussian observation noise.
 
 ```{python}
+from pypanelsim import designs
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pypanelsim import designs
 
-config = designs.CanonicalPanelConfig(
+config = designs.CanonicalConfig(
     n_control=160,
     n_treated=40,
     n_pre=40,
@@ -33,15 +34,15 @@ config = designs.CanonicalPanelConfig(
     noise_variance=0.36,
 )
 
-print(designs.available_canonical_designs())
+print(designs.describe("classic_factor"))
 ```
 
-All direct functions return a `PanelDataset`. Add `_design` to obtain a
-reusable `PanelSimulator`.
+Every factory returns a reusable `Design`. Call `.simulate(seed=...)` to
+draw a `Panel`.
 
 ```{python}
-panel = designs.classic_factor(overlap=1.0, config=config, seed=42)
-simulator = designs.classic_factor_design(overlap=1.0, config=config)
+panel = designs.classic_factor(overlap=1.0, config=config).simulate(seed=42)
+simulator = designs.classic_factor(overlap=1.0, config=config)
 print(panel.shape, simulator.name)
 ```
 
@@ -66,7 +67,7 @@ loading distributions. Larger values separate those distributions.
 
 ```{python}
 overlap_panels = {
-    value: designs.classic_factor(overlap=value, seed=110)
+    value: designs.classic_factor(overlap=value).simulate(seed=110)
     for value in (0.0, 1.0)
 }
 
@@ -84,8 +85,8 @@ direct inspection.
 treated unit.
 
 ```{python}
-sparse = designs.synthetic_control(active_share=0.1, seed=140)
-dense = designs.synthetic_control(active_share=0.5, seed=140)
+sparse = designs.synthetic_control(active_share=0.1).simulate(seed=140)
+dense = designs.synthetic_control(active_share=0.5).simulate(seed=140)
 
 print(sparse.metadata["outcome"]["active_share"])
 print(dense.metadata["outcome"]["active_share"])
@@ -100,16 +101,8 @@ synthetic-control estimator.
 paths. `coefficient` controls persistence.
 
 ```{python}
-stationary = designs.time_series(
-    coefficient=0.9,
-    integrated=False,
-    seed=150,
-)
-integrated = designs.time_series(
-    coefficient=0.9,
-    integrated=True,
-    seed=150,
-)
+stationary = designs.time_series(coefficient=0.9, integrated=False).simulate(seed=150)
+integrated = designs.time_series(coefficient=0.9, integrated=True).simulate(seed=150)
 
 print(stationary.metadata["outcome"]["integrated"])
 print(integrated.metadata["outcome"]["integrated"])
@@ -121,7 +114,7 @@ Pass one configuration to several constructors. This keeps sample dimensions,
 treatment timing, effects, and noise variance aligned.
 
 ```{python}
-small = designs.CanonicalPanelConfig(
+small = designs.CanonicalConfig(
     n_control=60,
     n_treated=20,
     n_pre=24,
@@ -129,9 +122,9 @@ small = designs.CanonicalPanelConfig(
 )
 
 panels = {
-    "classic": designs.classic_factor(config=small, seed=17),
-    "weak": designs.weak_factor(config=small, seed=17),
-    "time": designs.time_series(config=small, seed=17),
+    "classic": designs.classic_factor(config=small).simulate(seed=17),
+    "weak": designs.weak_factor(config=small).simulate(seed=17),
+    "time": designs.time_series(config=small).simulate(seed=17),
 }
 
 print({name: item.shape for name, item in panels.items()})
@@ -142,11 +135,14 @@ print({name: item.shape for name, item in panels.items()})
 Use a named dispatcher when design names come from a configuration file:
 
 ```{python}
-simulator = designs.make_canonical(
+simulator = designs.create(
     "time_series",
     coefficient=0.5,
     integrated=False,
-    config=small,
+    n_control=60,
+    n_treated=20,
+    n_pre=30,
+    n_post=10,
 )
 print(simulator.simulate(seed=7).shape)
 ```
@@ -163,8 +159,7 @@ timing and effects remain the same.
 #| label: fig-canonical-catalog
 #| fig-cap: "Outcome and treatment matrices for the six canonical panel families."
 #| fig-alt: "For each canonical design, paired heatmaps show observed outcomes and the treatment matrix after sorting units by adoption time."
-
-visual_config = designs.CanonicalPanelConfig(
+visual_config = designs.CanonicalConfig(
     n_control=60,
     n_treated=20,
     n_pre=24,
@@ -172,28 +167,76 @@ visual_config = designs.CanonicalPanelConfig(
 )
 visual_cases = {
     "Classic factor": (
-        ("overlap 0", designs.classic_factor(config=visual_config, overlap=0, seed=110)),
-        ("overlap 1", designs.classic_factor(config=visual_config, overlap=1, seed=110)),
+        (
+            "overlap 0",
+            designs.classic_factor(config=visual_config, overlap=0).simulate(seed=110),
+        ),
+        (
+            "overlap 1",
+            designs.classic_factor(config=visual_config, overlap=1).simulate(seed=110),
+        ),
     ),
     "Weak factor": (
-        ("overlap 0", designs.weak_factor(config=visual_config, overlap=0, seed=120)),
-        ("overlap 1", designs.weak_factor(config=visual_config, overlap=1, seed=120)),
+        (
+            "overlap 0",
+            designs.weak_factor(config=visual_config, overlap=0).simulate(seed=120),
+        ),
+        (
+            "overlap 1",
+            designs.weak_factor(config=visual_config, overlap=1).simulate(seed=120),
+        ),
     ),
     "Mixed factor": (
-        ("overlap 0", designs.mixed_factor(config=visual_config, overlap=0, seed=130)),
-        ("overlap 1", designs.mixed_factor(config=visual_config, overlap=1, seed=130)),
+        (
+            "overlap 0",
+            designs.mixed_factor(config=visual_config, overlap=0).simulate(seed=130),
+        ),
+        (
+            "overlap 1",
+            designs.mixed_factor(config=visual_config, overlap=1).simulate(seed=130),
+        ),
     ),
     "Synthetic control": (
-        ("active share 0.1", designs.synthetic_control(config=visual_config, active_share=0.1, seed=140)),
-        ("active share 0.5", designs.synthetic_control(config=visual_config, active_share=0.5, seed=140)),
+        (
+            "active share 0.1",
+            designs.synthetic_control(config=visual_config, active_share=0.1).simulate(
+                seed=140
+            ),
+        ),
+        (
+            "active share 0.5",
+            designs.synthetic_control(config=visual_config, active_share=0.5).simulate(
+                seed=140
+            ),
+        ),
     ),
     "Time series": (
-        ("stationary", designs.time_series(config=visual_config, coefficient=0.9, integrated=False, seed=150)),
-        ("integrated", designs.time_series(config=visual_config, coefficient=0.9, integrated=True, seed=150)),
+        (
+            "stationary",
+            designs.time_series(
+                config=visual_config, coefficient=0.9, integrated=False
+            ).simulate(seed=150),
+        ),
+        (
+            "integrated",
+            designs.time_series(
+                config=visual_config, coefficient=0.9, integrated=True
+            ).simulate(seed=150),
+        ),
     ),
     "Factor-synthetic": (
-        ("overlap 0", designs.factor_synthetic(config=visual_config, overlap=0, seed=160)),
-        ("overlap 1", designs.factor_synthetic(config=visual_config, overlap=1, seed=160)),
+        (
+            "overlap 0",
+            designs.factor_synthetic(config=visual_config, overlap=0).simulate(
+                seed=160
+            ),
+        ),
+        (
+            "overlap 1",
+            designs.factor_synthetic(config=visual_config, overlap=1).simulate(
+                seed=160
+            ),
+        ),
     ),
 }
 

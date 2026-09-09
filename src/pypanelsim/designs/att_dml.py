@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from types import MappingProxyType
+from dataclasses import dataclass, replace
 
 import numpy as np
 
+from .._immutable import FrozenMapping
+from .._validation import integer
 from ..assignments import Logit, RandomCohort, RandomStaggered, SparseLogit
 from ..core import Dimensions, Draw, SimulationContext
 from ..effects import Constant, Gaussian
@@ -26,7 +27,7 @@ from ..outcomes import (
 )
 from ..simulator import Design
 
-_DESIGNS = MappingProxyType(
+_DESIGNS = FrozenMapping(
     {
         "conditional_parallel_trends": "Two-period sparse conditional trends",
         "conditional_parallel_trends_nonlinear": (
@@ -37,12 +38,6 @@ _DESIGNS = MappingProxyType(
         "clustered_arma": "Fixed effects, clustered trends, and ARMA errors",
     }
 )
-
-
-def available_att_dml_designs() -> tuple[str, ...]:
-    """Return the stable names in the ATT-DML design suite."""
-
-    return tuple(_DESIGNS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +54,9 @@ class ATTDMConditionalConfig:
     treated_baseline_shift: bool = False
 
     def __post_init__(self) -> None:
+        integer("n_units", self.n_units, minimum=None)
+        integer("n_features", self.n_features, minimum=None)
+        integer("n_active", self.n_active, minimum=None)
         if self.n_units <= 1:
             raise ValueError("n_units must exceed one")
         if self.n_features <= 0:
@@ -95,6 +93,8 @@ class ATTDMLatentConfig:
     unconfounded_assignment: bool = False
 
     def __post_init__(self) -> None:
+        integer("n_units", self.n_units, minimum=None)
+        integer("n_periods", self.n_periods, minimum=None)
         if self.n_units <= 1 or self.n_periods <= 1:
             raise ValueError("latent design dimensions must exceed one")
         if not np.isfinite(self.noise_scale) or self.noise_scale < 0.0:
@@ -128,6 +128,13 @@ class ATTDMClusteredConfig:
     trim_share: float = 0.05
 
     def __post_init__(self) -> None:
+        integer("n_units", self.n_units, minimum=None)
+        integer("n_periods", self.n_periods, minimum=None)
+        integer("n_treated", self.n_treated, minimum=None)
+        integer("adoption_period", self.adoption_period, minimum=None)
+        integer("n_clusters", self.n_clusters, minimum=None)
+        integer("max_ar_order", self.max_ar_order, minimum=None)
+        integer("max_ma_order", self.max_ma_order, minimum=None)
         if self.n_units <= 1 or self.n_periods <= 1:
             raise ValueError("clustered design dimensions must exceed one")
         if not 0 < self.n_treated < self.n_units:
@@ -352,16 +359,7 @@ def att_dml(
         resolved = ATTDMConditionalConfig() if config is None else config
         nonlinear = name.endswith("_nonlinear")
         if resolved.nonlinear != nonlinear:
-            resolved = ATTDMConditionalConfig(
-                n_units=resolved.n_units,
-                n_features=resolved.n_features,
-                n_active=resolved.n_active,
-                treatment_effect=resolved.treatment_effect,
-                treatment_effect_noise_scale=(resolved.treatment_effect_noise_scale),
-                trend_strength=resolved.trend_strength,
-                nonlinear=nonlinear,
-                treated_baseline_shift=resolved.treated_baseline_shift,
-            )
+            resolved = replace(resolved, nonlinear=nonlinear)
         return _conditional_design(resolved)
     if name.startswith("latent_"):
         if config is not None and not isinstance(config, ATTDMLatentConfig):

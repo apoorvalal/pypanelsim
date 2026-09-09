@@ -1,19 +1,12 @@
 ---
-title: "Synthetic panels with visible assumptions"
-description: "Build treatment assignment, untreated outcomes, and causal effects as separate components."
+title: "Synthetic panel data with known effects"
+description: "Choose a design, draw a panel, and compare estimates with known effects."
 jupyter: python3
 ---
 
-`pypanelsim` generates synthetic panel data for causal and forecasting
-experiments. It keeps four parts of a data-generating process separate:
-features, treatment assignment, untreated outcomes, and treatment effects.
-
-This separation answers the questions that matter in a simulation study:
-
-- What information does the estimator observe?
-- Why does a unit receive treatment?
-- What process generates untreated outcomes?
-- Which causal effect is the estimator trying to recover?
+`pypanelsim` generates synthetic panels for causal inference and forecasting.
+It lets you specify who receives treatment, how untreated outcomes evolve,
+and how treatment changes them. The same panel can be used with any estimator.
 
 ## Install
 
@@ -21,73 +14,67 @@ This separation answers the questions that matter in a simulation study:
 uv add "pypanelsim @ git+https://github.com/apoorvalal/pypanelsim.git"
 ```
 
-Python 3.10 or later is required.
+Python 3.10 or later is required. NumPy is the only required dependency.
 
-## Run a design
+## Draw a panel
 
 ```{python}
-from pypanelsim import designs
+from pypanelsim import Design, assignments, designs, effects, outcomes
 
-panel = designs.classic_factor(overlap=1.0, seed=42)
-
-print("shape:", panel.shape)
-print("treated units:", panel.treated_units.size)
-print("true ATT:", round(panel.true_att, 3))
+design = designs.classic_factor(overlap=1.0)
+panel = design.simulate(seed=42)
+print(panel)
 ```
 
-The result is a validated `PanelDataset`. Its main identity is
-
-$$
-Y_{it} = Y_{it}(0) + D_{it}\tau_{it}.
-$$
-
-The result stores all three terms. It also stores $\tau_{it}$ for every cell,
-including cells that were not treated.
-
-## Build a design
+A `Design` holds the simulation settings. A `Panel` holds one draw, including
+the observed outcome, the untreated counterfactual, and the known effects.
 
 ```{python}
-from pypanelsim import core, primitives
+outcome, treatment = panel.to_arrays()
+print(panel.summary())
+```
 
-simulator = core.PanelSimulator(
-    name="fixed_effects_plus_factors",
-    dimensions=core.PanelDimensions(n_units=200, n_periods=40),
-    assignment=primitives.RandomizedSingleCohortAssignment(
-        n_treated=80,
-        adoption_period=25,
+For a data-frame estimator, use `panel.to_pandas()` or `panel.to_polars()` after
+installing that optional package. These exports contain observed data by default.
+
+## Build your own design
+
+```{python}
+design = Design(
+    n_units=200,
+    n_periods=40,
+    assignment=assignments.RandomCohort(80, 25),
+    outcome=(
+        outcomes.TwoWayFixedEffects(noise_scale=0.2)
+        + outcomes.LowRankFactors(rank=2, factor_scale=0.7)
     ),
-    outcome_model=primitives.SumOutcomeModel(
-        models=(
-            primitives.TwoWayFixedEffectsOutcome(noise_scale=0.2),
-            primitives.LowRankFactorOutcome(rank=2, factor_scale=0.7),
-        )
-    ),
-    effect_model=primitives.LinearRampEffect(slope=0.2),
+    effect=effects.LinearRamp(slope=0.2),
 )
-
-custom_panel = simulator.simulate(seed=42)
-print(custom_panel.metadata["outcome"]["model"])
+print(design.simulate(seed=42))
 ```
 
-This is the main way to build a simulation. Two-way fixed effects and low-rank
-factors are ordinary outcome models, so they can be combined with other
-components.
+Change a component with `design.replace(effect=2.0)`. Generate repeated draws
+with `design.replicates(100, seed=42)`.
 
-## Choose the next page
+## Find a design
 
-| Goal | Page |
+```{python}
+print(designs.available())
+```
+
+Use `designs.variants("lepskii")` to list variants and
+`designs.describe("lepskii")` to inspect their parameters. These functions also
+support scripts and agents that need to discover the API.
+
+| Task | Page |
 |---|---|
-| Run and inspect one simulation | [Get started](getting-started.qmd) |
-| Understand how a simulation runs | [How simulation works](architecture.md) |
-| Specify who receives treatment | [Assignment](assignment.qmd) |
+| Run a simulation and fit PyFixest or crabbymetrics | [Get started](getting-started.qmd) |
+| Understand the simulation steps or add a custom model | [How simulation works](architecture.md) |
+| Choose who receives treatment | [Assignment](assignment.qmd) |
 | Select a standard benchmark | [Design catalog](canonical-designs.qmd) |
-| Select a research-motivated design | [Research designs](research-designs.qmd) |
-| Send data to an estimator | [Export to other tools](interoperability.qmd) |
+| Select a research design | [Research designs](research-designs.qmd) |
+| Convert arrays and data frames | [Export](interoperability.qmd) |
 | Find a class or function | [API map](api.qmd) |
 
-## What the package includes
-
-`pypanelsim` provides simulation components, known causal effects, checked
-output, and export helpers. Estimators, experiment runners, saved results, and
-paper builds belong in the analysis that uses the package. The same simulated
-panel can therefore be passed to any estimator library.
+The package supplies simulation data and known effects. Estimators, result
+storage, and experiment scheduling remain in the analysis that uses it.

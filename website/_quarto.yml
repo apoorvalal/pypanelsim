@@ -3,6 +3,7 @@ project:
   output-dir: ../docs
   resources:
     - .nojekyll
+    - llms.txt
   render:
     - index.qmd
     - getting-started.qmd
@@ -20,14 +21,14 @@ project:
     - vignettes/balancing-reproduction.qmd
     - api.qmd
     - reference/core.qmd
-    - reference/primitives.qmd
+    - reference/models.qmd
     - reference/designs.qmd
-    - reference/registry.qmd
+    - reference/catalog.qmd
     - validation.md
 
 website:
   title: "pypanelsim"
-  description: "Composable synthetic panel data with explicit assignment and causal truth."
+  description: "Synthetic panel data with configurable assignment, outcomes, and treatment effects."
   site-url: "https://apoorvalal.github.io/pypanelsim"
   repo-url: "https://github.com/apoorvalal/pypanelsim"
   repo-subdir: website
@@ -79,9 +80,9 @@ website:
         contents:
           - api.qmd
           - reference/core.qmd
-          - reference/primitives.qmd
+          - reference/models.qmd
           - reference/designs.qmd
-          - reference/registry.qmd
+          - reference/catalog.qmd
       - section: "Validation"
         contents:
           - validation.md

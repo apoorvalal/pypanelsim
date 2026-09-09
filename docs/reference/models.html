@@ -6,9 +6,9 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Store local simulator factories behind explicit names.">
+<meta name="description" content="Features, assignment mechanisms, outcome models, and treatment effects.">
 
-<title>Registry API – pypanelsim</title>
+<title>Models – pypanelsim</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -4829,7 +4829,7 @@ height: auto;
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api.html">API reference</a></li><li class="breadcrumb-item"><a href="../reference/registry.html">Registry API</a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api.html">API reference</a></li><li class="breadcrumb-item"><a href="../reference/models.html">Models</a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -4853,7 +4853,7 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Synthetic panels with visible assumptions</span></a>
+ <span class="menu-text">Synthetic panel data with known effects</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -4976,25 +4976,25 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../reference/core.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Core API</span></a>
+ <span class="menu-text">Design and Panel</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../reference/primitives.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Building-block API</span></a>
+  <a href="../reference/models.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Models</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../reference/designs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Design API</span></a>
+ <span class="menu-text">Preset settings</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../reference/registry.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">Registry API</span></a>
+  <a href="../reference/catalog.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Design discovery</span></a>
   </div>
 </li>
       </ul>
@@ -5026,23 +5026,25 @@ height: auto;
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#register-a-factory" id="toc-register-a-factory" class="nav-link active" data-scroll-target="#register-a-factory"><span class="header-section-number">1</span> Register a factory</a></li>
-  <li><a href="#create-and-simulate" id="toc-create-and-simulate" class="nav-link" data-scroll-target="#create-and-simulate"><span class="header-section-number">2</span> Create and simulate</a></li>
-  <li><a href="#keep-registries-local" id="toc-keep-registries-local" class="nav-link" data-scroll-target="#keep-registries-local"><span class="header-section-number">3</span> Keep registries local</a></li>
+  <li><a href="#features" id="toc-features" class="nav-link active" data-scroll-target="#features"><span class="header-section-number">1</span> Features</a></li>
+  <li><a href="#assignment" id="toc-assignment" class="nav-link" data-scroll-target="#assignment"><span class="header-section-number">2</span> Assignment</a></li>
+  <li><a href="#untreated-outcomes" id="toc-untreated-outcomes" class="nav-link" data-scroll-target="#untreated-outcomes"><span class="header-section-number">3</span> Untreated outcomes</a></li>
+  <li><a href="#treatment-effects" id="toc-treatment-effects" class="nav-link" data-scroll-target="#treatment-effects"><span class="header-section-number">4</span> Treatment effects</a></li>
+  <li><a href="#event-time-profiles" id="toc-event-time-profiles" class="nav-link" data-scroll-target="#event-time-profiles"><span class="header-section-number">5</span> Event-time profiles</a></li>
   </ul>
-<div class="toc-actions"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/reference/registry.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+<div class="toc-actions"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/reference/models.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content column-body" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api.html">API reference</a></li><li class="breadcrumb-item"><a href="../reference/registry.html">Registry API</a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api.html">API reference</a></li><li class="breadcrumb-item"><a href="../reference/models.html">Models</a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title">Registry API</h1>
+<h1 class="title">Models</h1>
 </div>
 
 <div>
   <div class="description">
-    Store local simulator factories behind explicit names.
+    Features, assignment mechanisms, outcome models, and treatment effects.
   </div>
 </div>
 
@@ -5059,70 +5061,357 @@ height: auto;
 </header>
 
 
-<p>Most code should call an explicit design constructor. Use <code>DGPRegistry</code> when an experiment reads design names from configuration or a separate project keeps its own design catalog.</p>
-<div id="18becb04" class="cell" data-execution_count="1">
-<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> inspect</span>
+<div id="7930c180" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> assignments, effects, features, outcomes, profiles</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> core, designs</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(inspect.signature(core.DGPRegistry))</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name <span class="kw">in</span> (<span class="st">&quot;register&quot;</span>, <span class="st">&quot;create&quot;</span>, <span class="st">&quot;names&quot;</span>):</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(name, inspect.signature(<span class="bu">getattr</span>(core.DGPRegistry, name)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> inspect</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> textwrap</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> show(module, names):</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name <span class="kw">in</span> names:</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        signature <span class="op">=</span> <span class="ss">f&quot;</span><span class="sc">{</span>module<span class="sc">.</span><span class="va">__name__</span><span class="sc">}</span><span class="ss">.</span><span class="sc">{</span>name<span class="sc">}{</span>inspect<span class="sc">.</span>signature(<span class="bu">getattr</span>(module, name))<span class="sc">}</span><span class="ss">&quot;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(textwrap.fill(signature, width<span class="op">=</span><span class="dv">76</span>, subsequent_indent<span class="op">=</span><span class="st">&quot;    &quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<section id="features" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="features"><span class="header-section-number">1</span> Features</h2>
+<div id="745f95b4" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>show(</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    features, (<span class="st">&quot;GaussianUnits&quot;</span>, <span class="st">&quot;GaussianTime&quot;</span>, <span class="st">&quot;CorrelatedGaussian&quot;</span>, <span class="st">&quot;LatentGradient&quot;</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>() -&gt; &#39;None&#39;
-register (self, name: &#39;str&#39;, factory: &#39;SimulatorFactory&#39;, *, replace: &#39;bool&#39; = False) -&gt; &#39;None&#39;
-create (self, name: &#39;str&#39;, /, **kwargs: &#39;object&#39;) -&gt; &#39;PanelSimulator&#39;
-names (self) -&gt; &#39;tuple[str, ...]&#39;</code></pre>
+<pre><code>pypanelsim.features.GaussianUnits(n_observables: &#39;int&#39; = 2, n_unobservables:
+    &#39;int&#39; = 2) -&gt; None
+pypanelsim.features.GaussianTime(n_features: &#39;int&#39; = 1) -&gt; None
+pypanelsim.features.CorrelatedGaussian(n_features: &#39;int&#39; = 10, correlation:
+    &#39;float&#39; = 0.5, covariance: &#39;Sequence[Sequence[float]] | None&#39; = None,
+    transform: &#39;FeatureTransform | None&#39; = None, estimator_uses_raw: &#39;bool&#39;
+    = True, name_prefix: &#39;str&#39; = &#39;x&#39;) -&gt; None
+pypanelsim.features.LatentGradient(location_start: &#39;float&#39; = -0.5,
+    location_stop: &#39;float&#39; = 0.5, scale: &#39;float&#39; = 0.5) -&gt; None</code></pre>
 </div>
 </div>
-<section id="register-a-factory" class="level2" data-number="1">
-<h2 data-number="1" class="anchored" data-anchor-id="register-a-factory"><span class="header-section-number">1</span> Register a factory</h2>
-<p>A factory must return a <code>PanelSimulator</code>.</p>
-<div id="f8a07c3e" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>registry <span class="op">=</span> core.DGPRegistry()</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> classic_small(<span class="op">*</span>, overlap<span class="op">=</span><span class="fl">0.0</span>):</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    config <span class="op">=</span> designs.CanonicalPanelConfig(</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>        n_control<span class="op">=</span><span class="dv">60</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>        n_treated<span class="op">=</span><span class="dv">20</span>,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        n_pre<span class="op">=</span><span class="dv">24</span>,</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>        n_post<span class="op">=</span><span class="dv">8</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> designs.classic_factor_design(</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        config<span class="op">=</span>config,</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        overlap<span class="op">=</span>overlap,</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>registry.register(<span class="st">&quot;classic_small&quot;</span>, classic_small)</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(registry.names())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>(&#39;classic_small&#39;,)</code></pre>
-</div>
-</div>
-<p>Names must start with a lowercase letter and contain only lowercase letters, digits, and underscores. Registering the same name twice raises an error unless <code>replace=True</code> is supplied.</p>
+<p><code>GaussianUnits</code> draws independent observed and latent unit features. <code>GaussianTime</code> draws shared time features. <code>CorrelatedGaussian</code> draws observed features with Toeplitz or supplied covariance; a transform can expand the features used in assignment and outcomes while exporting the original columns. <code>LatentGradient</code> draws one latent feature with a position-dependent mean.</p>
+<p>Only observed features become estimator covariates. Models can use latent features through <code>context.unobservables</code>.</p>
 </section>
-<section id="create-and-simulate" class="level2" data-number="2">
-<h2 data-number="2" class="anchored" data-anchor-id="create-and-simulate"><span class="header-section-number">2</span> Create and simulate</h2>
-<div id="f9db4c9b" class="cell" data-execution_count="3">
-<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>simulator <span class="op">=</span> registry.create(<span class="st">&quot;classic_small&quot;</span>, overlap<span class="op">=</span><span class="fl">1.0</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>panel <span class="op">=</span> simulator.simulate(seed<span class="op">=</span><span class="dv">42</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(simulator.name)</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(panel.shape)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="assignment" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="assignment"><span class="header-section-number">2</span> Assignment</h2>
+<div id="3541eb38" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>show(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    assignments,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    (</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;NeverTreated&quot;</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;FixedCohort&quot;</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;RandomCohort&quot;</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;FixedAdoption&quot;</span>,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;RandomStaggered&quot;</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Logit&quot;</span>,</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;SparseLogit&quot;</span>,</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;MultinomialLogit&quot;</span>,</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>classic_factor
-(80, 32)</code></pre>
+<pre><code>pypanelsim.assignments.NeverTreated() -&gt; None
+pypanelsim.assignments.FixedCohort(n_treated: &#39;int&#39; = 40, adoption_period:
+    &#39;int&#39; = 40, treated_units: &#39;tuple[int, ...] | None&#39; = None) -&gt; None
+pypanelsim.assignments.RandomCohort(n_treated: &#39;int&#39;, adoption_period:
+    &#39;int&#39;, eligible_units: &#39;Sequence[int] | None&#39; = None) -&gt; None
+pypanelsim.assignments.FixedAdoption(adoption_times: &#39;Mapping[int, int]&#39;) -&gt;
+    None
+pypanelsim.assignments.RandomStaggered(adoption_periods: &#39;Sequence[int]&#39;,
+    cohort_sizes: &#39;Sequence[int]&#39;, eligible_units: &#39;Sequence[int] | None&#39; =
+    None) -&gt; None
+pypanelsim.assignments.Logit(adoption_period: &#39;int&#39;, intercept: &#39;float&#39; =
+    0.0, observable_coefficients: &#39;Sequence[float]&#39; = (),
+    unobservable_coefficients: &#39;Sequence[float]&#39; = ()) -&gt; None
+pypanelsim.assignments.SparseLogit(adoption_period: &#39;int&#39;, n_active: &#39;int&#39; =
+    5, intercept: &#39;float&#39; = -1.0, coefficient_bounds: &#39;tuple[float, float]&#39;
+    = (-1.0, 1.0), logit_noise_scale: &#39;float&#39; = 0.0,
+    required_active_features: &#39;tuple[int, ...]&#39; = ()) -&gt; None
+pypanelsim.assignments.MultinomialLogit(adoption_periods: &#39;Sequence[int]&#39;,
+    intercepts: &#39;Sequence[float]&#39; = (), observable_coefficients:
+    &#39;Sequence[Sequence[float]]&#39; = (), unobservable_coefficients:
+    &#39;Sequence[Sequence[float]]&#39; = ()) -&gt; None</code></pre>
 </div>
 </div>
-<p><code>create</code> forwards keyword arguments to the registered factory. An unknown name raises a key error that lists the available names.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Treatment rule</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NeverTreated</code></td>
+<td>no treatment</td>
+</tr>
+<tr class="even">
+<td><code>FixedCohort</code></td>
+<td>last <code>n_treated</code> positions, or explicit <code>treated_units</code></td>
+</tr>
+<tr class="odd">
+<td><code>RandomCohort</code></td>
+<td>sample a fixed cohort without replacement</td>
+</tr>
+<tr class="even">
+<td><code>FixedAdoption</code></td>
+<td>explicit map of unit position to first treated period</td>
+</tr>
+<tr class="odd">
+<td><code>RandomStaggered</code></td>
+<td>randomly partition eligible units into cohorts</td>
+</tr>
+<tr class="even">
+<td><code>Logit</code></td>
+<td>selection on observed and latent features</td>
+</tr>
+<tr class="odd">
+<td><code>SparseLogit</code></td>
+<td>selection on a random sparse feature index</td>
+</tr>
+<tr class="even">
+<td><code>MultinomialLogit</code></td>
+<td>selection into adoption cohorts or never treatment</td>
+</tr>
+</tbody>
+</table>
+<p>Adoption periods and unit positions are zero-based. Treatment is absorbing. Feature coefficients must match the corresponding observed or latent feature count. <code>eligible_units</code> restricts the pool for randomized assignments.</p>
 </section>
-<section id="keep-registries-local" class="level2" data-number="3">
-<h2 data-number="3" class="anchored" data-anchor-id="keep-registries-local"><span class="header-section-number">3</span> Keep registries local</h2>
-<p>Do not add every paper-specific experiment to the public package. A project can define a registry next to its experiment configuration:</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>EXPERIMENTS <span class="op">=</span> core.DGPRegistry()</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>EXPERIMENTS.register(<span class="st">&quot;main_null&quot;</span>, make_main_null)</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>EXPERIMENTS.register(<span class="st">&quot;main_power&quot;</span>, make_main_power)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>The functions remain ordinary Python and can be tested directly. The registry adds lookup by name; it does not explain the scientific design.</p>
+<section id="untreated-outcomes" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="untreated-outcomes"><span class="header-section-number">3</span> Untreated outcomes</h2>
+<div id="1be0cf73" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>show(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    outcomes,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    (</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;TwoWayFixedEffects&quot;</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;LowRankFactors&quot;</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;LinearFeatures&quot;</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;UnitTrend&quot;</span>,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;UnitPosition&quot;</span>,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;PeriodicTime&quot;</span>,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;ARMA&quot;</span>,</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;RandomARMA&quot;</span>,</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;ClusteredTrend&quot;</span>,</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;LatentSelection&quot;</span>,</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Sum&quot;</span>,</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>pypanelsim.outcomes.TwoWayFixedEffects(unit_effect_scale: &#39;float&#39; = 1.0,
+    time_effect_scale: &#39;float&#39; = 1.0, noise_scale: &#39;float&#39; = 0.0) -&gt; None
+pypanelsim.outcomes.LowRankFactors(rank: &#39;int&#39; = 2, loading_scale: &#39;float&#39; =
+    1.0, factor_scale: &#39;float&#39; = 1.0, noise_scale: &#39;float&#39; = 0.0,
+    distribution: &#39;str&#39; = &#39;normal&#39;, loading_mean: &#39;float&#39; = 0.0,
+    control_loading_mean: &#39;float | None&#39; = None, treated_loading_mean:
+    &#39;float | None&#39; = None) -&gt; None
+pypanelsim.outcomes.LinearFeatures(level_coefficients: &#39;Sequence[float]&#39; =
+    (), trend_coefficients: &#39;Sequence[float]&#39; = (), source: &#39;str&#39; =
+    &#39;observables&#39;, noise_scale: &#39;float&#39; = 0.0, center_time: &#39;bool&#39; = False)
+    -&gt; None
+pypanelsim.outcomes.UnitTrend(scale: &#39;float&#39; = 1.0, center_time: &#39;bool&#39; =
+    False) -&gt; None
+pypanelsim.outcomes.UnitPosition(location_start: &#39;float&#39; = 0.0,
+    location_stop: &#39;float&#39; = 2.0, scale: &#39;float&#39; = 1.0) -&gt; None
+pypanelsim.outcomes.PeriodicTime(pattern: &#39;Sequence[float]&#39; = (-0.1, 0.1,
+    0.0, 0.0, 0.1, 0.5, 0.5), scale: &#39;float&#39; = 1.0) -&gt; None
+pypanelsim.outcomes.ARMA(ar_coefficients: &#39;Sequence[float]&#39; = (0.7,),
+    ma_coefficients: &#39;Sequence[float]&#39; = (), innovation_scale: &#39;float&#39; =
+    1.0, burn_in: &#39;int&#39; = 100) -&gt; None
+pypanelsim.outcomes.RandomARMA(max_ar_order: &#39;int&#39; = 2, max_ma_order: &#39;int&#39;
+    = 2, ar_bound: &#39;float&#39; = 0.5, ma_bound: &#39;float&#39; = 0.5, innovation_scale:
+    &#39;float&#39; = 1.0, burn_in: &#39;int&#39; = 100) -&gt; None
+pypanelsim.outcomes.ClusteredTrend(n_clusters: &#39;int&#39; = 5, slope_scale:
+    &#39;float&#39; = 1.0, within_cluster_scale: &#39;float&#39; = 0.0, center_distribution:
+    &#39;str&#39; = &#39;normal&#39;, center_time: &#39;bool&#39; = False) -&gt; None
+pypanelsim.outcomes.LatentSelection(stable: &#39;bool&#39; = False, noise_scale:
+    &#39;float&#39; = 0.1, trend_loading_bounds: &#39;tuple[float, float]&#39; = (0.1, 0.5))
+    -&gt; None
+pypanelsim.outcomes.Sum(models: &#39;Sequence[OutcomeModel]&#39;, weights:
+    &#39;Sequence[float] | None&#39; = None) -&gt; None</code></pre>
+</div>
+</div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Structure</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>TwoWayFixedEffects</code></td>
+<td>Gaussian unit effects, time effects, and noise</td>
+</tr>
+<tr class="even">
+<td><code>LowRankFactors</code></td>
+<td>unit loadings times time factors, plus optional noise</td>
+</tr>
+<tr class="odd">
+<td><code>LinearFeatures</code></td>
+<td>feature-dependent levels and linear trends</td>
+</tr>
+<tr class="even">
+<td><code>UnitTrend</code></td>
+<td>Gaussian unit-specific slopes</td>
+</tr>
+<tr class="odd">
+<td><code>UnitPosition</code></td>
+<td>unit levels around a position-dependent mean</td>
+</tr>
+<tr class="even">
+<td><code>PeriodicTime</code></td>
+<td>a fixed pattern repeated over time</td>
+</tr>
+<tr class="odd">
+<td><code>ARMA</code></td>
+<td>specified autoregressive and moving-average errors</td>
+</tr>
+<tr class="even">
+<td><code>RandomARMA</code></td>
+<td>unit-specific random ARMA coefficients</td>
+</tr>
+<tr class="odd">
+<td><code>ClusteredTrend</code></td>
+<td>cluster-specific slopes with within-cluster variation</td>
+</tr>
+<tr class="even">
+<td><code>LatentSelection</code></td>
+<td>outcomes linked to latent features</td>
+</tr>
+</tbody>
+</table>
+<p>Models add together, and scalar multiplication sets their weights:</p>
+<div id="ee30a52b" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>combined <span class="op">=</span> outcomes.TwoWayFixedEffects(noise_scale<span class="op">=</span><span class="fl">0.5</span>) <span class="op">+</span> <span class="fl">0.7</span> <span class="op">*</span> outcomes.LowRankFactors(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    rank<span class="op">=</span><span class="dv">2</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(textwrap.fill(<span class="bu">repr</span>(combined), width<span class="op">=</span><span class="dv">76</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Sum(models=(TwoWayFixedEffects(unit_effect_scale=1.0, time_effect_scale=1.0,
+noise_scale=0.5), Sum(models=(LowRankFactors(rank=2, loading_scale=1.0,
+factor_scale=1.0, noise_scale=0.0, distribution=&#39;normal&#39;, loading_mean=0.0,
+control_loading_mean=None, treated_loading_mean=None),), weights=(0.7,))),
+weights=(1.0, 1.0))</code></pre>
+</div>
+</div>
+<p><code>outcomes.Sum(models, weights=None)</code> also accepts custom models that implement <code>generate(context, rng)</code>. Noise variances add when multiple components include independent noise. Set <code>noise_scale=0</code> on components that should supply only the systematic signal.</p>
+</section>
+<section id="treatment-effects" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="treatment-effects"><span class="header-section-number">4</span> Treatment effects</h2>
+<div id="679298f9" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>show(</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    effects,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    (</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Constant&quot;</span>,</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;LinearRamp&quot;</span>,</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;CohortEventTime&quot;</span>,</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;EventTime&quot;</span>,</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Gaussian&quot;</span>,</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;RandomUnit&quot;</span>,</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;RandomWalk&quot;</span>,</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>pypanelsim.effects.Constant(value: &#39;float&#39; = 1.0) -&gt; None
+pypanelsim.effects.LinearRamp(slope: &#39;float&#39; = 0.2) -&gt; None
+pypanelsim.effects.CohortEventTime(profiles: &#39;Mapping[int,
+    Sequence[float]]&#39;) -&gt; None
+pypanelsim.effects.EventTime(profile: &#39;ProfileCallable&#39;,
+    unit_multiplier_bounds: &#39;tuple[float, float] | None&#39; = None, name: &#39;str&#39;
+    = &#39;event_time_profile&#39;) -&gt; None
+pypanelsim.effects.Gaussian(mean: &#39;float&#39; = 1.0, scale: &#39;float&#39; = 0.0) -&gt;
+    None
+pypanelsim.effects.RandomUnit(mean: &#39;float&#39; = 0.0, scale: &#39;float&#39; = 1.0) -&gt;
+    None
+pypanelsim.effects.RandomWalk(innovation_scale: &#39;float&#39; = 1.0) -&gt; None</code></pre>
+</div>
+</div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Effect pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Constant</code></td>
+<td>one scalar</td>
+</tr>
+<tr class="even">
+<td><code>LinearRamp</code></td>
+<td><code>slope * (event_time + 1)</code>, beginning at adoption</td>
+</tr>
+<tr class="odd">
+<td><code>CohortEventTime</code></td>
+<td>a supplied post-treatment path for each adoption cohort</td>
+</tr>
+<tr class="even">
+<td><code>EventTime</code></td>
+<td>a callable profile with optional unit multipliers</td>
+</tr>
+<tr class="odd">
+<td><code>Gaussian</code></td>
+<td>independent Gaussian cell effects</td>
+</tr>
+<tr class="even">
+<td><code>RandomUnit</code></td>
+<td>one Gaussian effect per unit</td>
+</tr>
+<tr class="odd">
+<td><code>RandomWalk</code></td>
+<td>one common random-walk path over exposure time</td>
+</tr>
+</tbody>
+</table>
+<p><code>Design(effect=2.0, ...)</code> is shorthand for <code>effects.Constant(2.0)</code>. A callable effect receives the simulation context; the simulator masks its result by treatment. Explicit custom effect models must return realized effects that are zero outside treated cells.</p>
+</section>
+<section id="event-time-profiles" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="event-time-profiles"><span class="header-section-number">5</span> Event-time profiles</h2>
+<div id="df1a8d45" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>show(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    profiles,</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    (</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;constant_profile&quot;</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;linear_profile&quot;</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;concave_profile&quot;</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;saturating_profile&quot;</span>,</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;hump_profile&quot;</span>,</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;sinusoidal_profile&quot;</span>,</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>pypanelsim.profiles.constant_profile(event_time: &#39;np.ndarray&#39;, *, value:
+    &#39;float&#39; = 1.0) -&gt; &#39;np.ndarray&#39;
+pypanelsim.profiles.linear_profile(event_time: &#39;np.ndarray&#39;, *, slope:
+    &#39;float&#39; = 0.2) -&gt; &#39;np.ndarray&#39;
+pypanelsim.profiles.concave_profile(event_time: &#39;np.ndarray&#39;, *, height:
+    &#39;float&#39; = 1.0) -&gt; &#39;np.ndarray&#39;
+pypanelsim.profiles.saturating_profile(event_time: &#39;np.ndarray&#39;, *, height:
+    &#39;float&#39; = 1.0, speed: &#39;float&#39; = 0.25, floor: &#39;float&#39; = 0.0) -&gt;
+    &#39;np.ndarray&#39;
+pypanelsim.profiles.hump_profile(event_time: &#39;np.ndarray&#39;, *, height:
+    &#39;float&#39; = 1.0, center: &#39;float&#39; = 4.0, width: &#39;float&#39; = 2.0, floor:
+    &#39;float&#39; = 0.0) -&gt; &#39;np.ndarray&#39;
+pypanelsim.profiles.sinusoidal_profile(event_time: &#39;np.ndarray&#39;, *,
+    amplitude: &#39;float&#39; = 1.0, frequency: &#39;float&#39; = 1.0, phase: &#39;float&#39; =
+    0.0, offset: &#39;float&#39; = 0.0) -&gt; &#39;np.ndarray&#39;</code></pre>
+</div>
+</div>
+<p>These functions evaluate deterministic profiles. Combine one with <code>effects.EventTime</code>, using <code>functools.partial</code> to bind profile settings. They do not assign treatment or fit an estimator.</p>
 
 
 </section>
@@ -5697,4 +5986,4 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 
 
 
-<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/reference/registry.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/reference/models.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

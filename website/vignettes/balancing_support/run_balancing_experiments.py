@@ -160,7 +160,8 @@ OUTCOME_ESTIMATORS = {
 def _fit_one(case_and_seed: tuple[str, int]) -> list[dict[str, object]]:
     case_name, seed = case_and_seed
     family, setting, generator, parameters = CASES[case_name]
-    panel = generator(seed=seed, **parameters)
+    # Preserve the shared-stream draws used in the archived comparison.
+    panel = generator(**parameters).simulate(rng=np.random.default_rng(seed))
     rows = []
 
     for frame, options in BASE_ESTIMATORS.items():
@@ -188,7 +189,7 @@ def _fit_one(case_and_seed: tuple[str, int]) -> list[dict[str, object]]:
     if family == "time_series":
         outcome_names.append("arima")
     for outcome_name in outcome_names:
-        outcome_model = OUTCOME_MODELS[outcome_name](
+        outcome = OUTCOME_MODELS[outcome_name](
             panel.outcome,
             panel.treatment,
             **OUTCOME_PARAMETERS.get(family, {}).get(outcome_name, {}),
@@ -199,7 +200,7 @@ def _fit_one(case_and_seed: tuple[str, int]) -> list[dict[str, object]]:
                 unit_loss=CASE_UNIT_LOSS.get(case_name, "ridge"),
                 **options,
             )
-            model.fit(panel.outcome, panel.treatment, outcome_model)
+            model.fit(panel.outcome, panel.treatment, outcome)
             estimate = float(model.summary()["att"])
             rows.append(
                 {

@@ -18,12 +18,13 @@ Pooling can reduce variance when cohort paths are similar. It can add bias when
 they differ. No amount of pooling creates a missing calendar-time observation.
 
 ```{python}
+from pypanelsim import designs
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pypanelsim import designs
 
-print(designs.available_lepskii_designs())
+print(designs.variants("lepskii"))
 ```
 
 ## Panel design
@@ -45,7 +46,7 @@ cover:
 ## Compare pooling structures
 
 ```{python}
-config = designs.LepskiiPanelConfig(n_units=360)
+config = designs.LepskiiConfig(n_units=360)
 
 for name in (
     "complete_homogeneity",
@@ -63,11 +64,7 @@ for that cohort.
 ## Run a tensor-block design
 
 ```{python}
-panel = designs.lepskii(
-    "tensor_blocks",
-    config=config,
-    seed=42,
-)
+panel = designs.lepskii("tensor_blocks", config=config).simulate(seed=42)
 
 print(panel.shape)
 print(np.unique(panel.adoption_times[panel.ever_treated]))
@@ -83,7 +80,6 @@ cohort-event cells lie inside the observed calendar.
 #| label: fig-lepskii-paths-support
 #| fig-cap: "Cohort effect paths and the calendar-time support mask for a tensor-block design."
 #| fig-alt: "A line chart shows cohort effect paths, and a heatmap shows the cohort-by-calendar-time support mask for the tensor-block design."
-
 profiles = designs.lepskii_profiles("tensor_blocks", config=config)
 event_grid = np.arange(-12, 22)
 truth_grid = panel.truth.cohort_event(event_times=event_grid)

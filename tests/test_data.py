@@ -1,9 +1,8 @@
-from types import MappingProxyType
-
 import numpy as np
 import pytest
 
 from pypanelsim import Panel
+from pypanelsim._immutable import FrozenMapping
 
 
 def make_panel() -> Panel:
@@ -44,7 +43,7 @@ def test_dataset_owns_read_only_arrays_and_metadata() -> None:
     assert panel.outcome[0, 0] == 0.0
     assert not panel.outcome.flags.writeable
     assert not panel.metadata["array"].flags.writeable
-    assert isinstance(panel.metadata, MappingProxyType)
+    assert isinstance(panel.metadata, FrozenMapping)
 
 
 def test_dataset_exposes_panel_and_causal_properties() -> None:

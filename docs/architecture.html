@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="See the order of simulation steps, stored matrices, random streams, and extension points.">
+<meta name="description" content="Simulation order, component interfaces, matrix conventions, and random streams.">
 
 <title>How simulation works – pypanelsim</title>
 <style>
@@ -4992,7 +4992,7 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Synthetic panels with visible assumptions</span></a>
+ <span class="menu-text">Synthetic panel data with known effects</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -5115,25 +5115,25 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./reference/core.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Core API</span></a>
+ <span class="menu-text">Design and Panel</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./reference/primitives.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Building-block API</span></a>
+  <a href="./reference/models.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Models</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./reference/designs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Design API</span></a>
+ <span class="menu-text">Preset settings</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./reference/registry.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Registry API</span></a>
+  <a href="./reference/catalog.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Design discovery</span></a>
   </div>
 </li>
       </ul>
@@ -5165,13 +5165,13 @@ height: auto;
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#the-simulation-sequence" id="toc-the-simulation-sequence" class="nav-link active" data-scroll-target="#the-simulation-sequence"><span class="header-section-number">1</span> The simulation sequence</a></li>
-  <li><a href="#three-modules-to-remember" id="toc-three-modules-to-remember" class="nav-link" data-scroll-target="#three-modules-to-remember"><span class="header-section-number">2</span> Three modules to remember</a></li>
-  <li><a href="#write-a-custom-component" id="toc-write-a-custom-component" class="nav-link" data-scroll-target="#write-a-custom-component"><span class="header-section-number">3</span> Write a custom component</a></li>
-  <li><a href="#matrix-conventions" id="toc-matrix-conventions" class="nav-link" data-scroll-target="#matrix-conventions"><span class="header-section-number">4</span> Matrix conventions</a></li>
-  <li><a href="#read-only-results" id="toc-read-only-results" class="nav-link" data-scroll-target="#read-only-results"><span class="header-section-number">5</span> Read-only results</a></li>
-  <li><a href="#randomness" id="toc-randomness" class="nav-link" data-scroll-target="#randomness"><span class="header-section-number">6</span> Randomness</a></li>
-  <li><a href="#what-belongs-in-this-package" id="toc-what-belongs-in-this-package" class="nav-link" data-scroll-target="#what-belongs-in-this-package"><span class="header-section-number">7</span> What belongs in this package</a></li>
+  <li><a href="#from-a-design-to-a-panel" id="toc-from-a-design-to-a-panel" class="nav-link active" data-scroll-target="#from-a-design-to-a-panel"><span class="header-section-number">1</span> From a design to a panel</a></li>
+  <li><a href="#where-things-live" id="toc-where-things-live" class="nav-link" data-scroll-target="#where-things-live"><span class="header-section-number">2</span> Where things live</a></li>
+  <li><a href="#custom-functions" id="toc-custom-functions" class="nav-link" data-scroll-target="#custom-functions"><span class="header-section-number">3</span> Custom functions</a></li>
+  <li><a href="#custom-classes" id="toc-custom-classes" class="nav-link" data-scroll-target="#custom-classes"><span class="header-section-number">4</span> Custom classes</a></li>
+  <li><a href="#matrix-and-time-conventions" id="toc-matrix-and-time-conventions" class="nav-link" data-scroll-target="#matrix-and-time-conventions"><span class="header-section-number">5</span> Matrix and time conventions</a></li>
+  <li><a href="#randomness-and-replication" id="toc-randomness-and-replication" class="nav-link" data-scroll-target="#randomness-and-replication"><span class="header-section-number">6</span> Randomness and replication</a></li>
+  <li><a href="#data-ownership-and-processes" id="toc-data-ownership-and-processes" class="nav-link" data-scroll-target="#data-ownership-and-processes"><span class="header-section-number">7</span> Data ownership and processes</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/architecture.md" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -5185,7 +5185,7 @@ height: auto;
 
 <div>
   <div class="description">
-    See the order of simulation steps, stored matrices, random streams, and extension points.
+    Simulation order, component interfaces, matrix conventions, and random streams.
   </div>
 </div>
 
@@ -5202,23 +5202,49 @@ height: auto;
 </header>
 
 
-<section id="the-simulation-sequence" class="level2" data-number="1">
-<h2 data-number="1" class="anchored" data-anchor-id="the-simulation-sequence"><span class="header-section-number">1</span> The simulation sequence</h2>
-<p>A <code>PanelSimulator</code> evaluates components in this order:</p>
+<section id="from-a-design-to-a-panel" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="from-a-design-to-a-panel"><span class="header-section-number">1</span> From a design to a panel</h2>
+<p>A <code>Design</code> stores dimensions and models. Calling <code>design.simulate(seed=42)</code> runs these steps:</p>
 <ol type="1">
-<li>The unit-feature model draws observed and latent features.</li>
-<li>The assignment model draws the binary treatment matrix.</li>
-<li>The time-feature model draws shared time features, if present.</li>
-<li>The outcome model draws untreated outcomes.</li>
-<li>The effect model draws potential effects for every cell and realized effects.</li>
-<li>The simulator validates and freezes the result.</li>
+<li>Draw observed and latent unit features.</li>
+<li>Assign treatment using those features.</li>
+<li>Draw shared time features, if specified.</li>
+<li>Generate untreated outcomes using the features and treatment schedule.</li>
+<li>Generate treatment effects and add them to untreated outcomes.</li>
+<li>Validate the result and return a <code>Panel</code> with read-only arrays.</li>
 </ol>
-<p>Each step can use results from earlier steps. For example, an outcome model can use both unit features and treatment timing, which permits selection on untreated trends. The model definition makes that dependence explicit.</p>
+<p>Allowing outcomes to depend on treatment status lets a design represent selection on untreated trends. The model makes that dependence explicit.</p>
 </section>
-<section id="three-modules-to-remember" class="level2" data-number="2">
-<h2 data-number="2" class="anchored" data-anchor-id="three-modules-to-remember"><span class="header-section-number">2</span> Three modules to remember</h2>
-<p>Use imports that state what an object does:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> core, designs, primitives</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="where-things-live" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="where-things-live"><span class="header-section-number">2</span> Where things live</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> Design, assignments</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p><code>Design</code> and <code>Panel</code> are the two main objects. The module names identify the role of each model: <code>assignments.RandomCohort</code>, <code>outcomes.LowRankFactors</code>, or <code>effects.Constant</code>. <code>designs</code> contains ready-made research designs.</p>
+<p>The <code>core</code> module contains contexts, return types, protocols, and random-stream tools for custom components. Most users do not need to import it.</p>
+</section>
+<section id="custom-functions" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="custom-functions"><span class="header-section-number">3</span> Custom functions</h2>
+<p>An outcome function receives <code>(context, rng)</code> and returns an untreated-outcome matrix. The context provides <code>shape</code>, <code>n_units</code>, <code>n_periods</code>, treatment, observed and latent unit features, and shared time features.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> untreated(context, rng):</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    levels <span class="op">=</span> rng.normal(size<span class="op">=</span>(context.n_units, <span class="dv">1</span>))</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> levels <span class="op">+</span> rng.normal(scale<span class="op">=</span><span class="fl">0.5</span>, size<span class="op">=</span>context.shape)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>design <span class="op">=</span> Design(</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    n_units<span class="op">=</span><span class="dv">100</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    n_periods<span class="op">=</span><span class="dv">20</span>,</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    assignment<span class="op">=</span>assignments.RandomCohort(<span class="dv">25</span>, <span class="dv">12</span>),</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    outcome<span class="op">=</span>untreated,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    effect<span class="op">=</span><span class="fl">1.5</span>,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>panel <span class="op">=</span> design.simulate(seed<span class="op">=</span><span class="dv">42</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>An effect function receives <code>context</code> and returns a scalar, a unit vector, a time vector, or a full matrix. When units and periods have the same count, use <code>(n_units, 1)</code> or <code>(1, n_periods)</code> to make the axis explicit. The simulator applies the effect only to treated cells.</p>
+</section>
+<section id="custom-classes" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="custom-classes"><span class="header-section-number">4</span> Custom classes</h2>
+<p>Use a class when a model needs its own settings or diagnostic metadata. No inheritance is required.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -5227,51 +5253,54 @@ height: auto;
 </colgroup>
 <thead>
 <tr class="header">
-<th>Module</th>
-<th>Contents</th>
-<th>Typical use</th>
+<th>Role</th>
+<th>Method</th>
+<th>Return type from <code>core</code></th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>core</code></td>
-<td>simulator, results, known effects, random streams</td>
-<td>build and inspect simulations</td>
+<td>Unit features</td>
+<td><code>generate(dimensions, rng)</code></td>
+<td><code>UnitFeatures</code></td>
 </tr>
 <tr class="even">
-<td><code>primitives</code></td>
-<td>feature, assignment, outcome, and effect models</td>
-<td>assemble a design from parts</td>
+<td>Assignment</td>
+<td><code>assign(context, rng)</code></td>
+<td><code>Draw</code> containing binary treatment</td>
 </tr>
 <tr class="odd">
-<td><code>designs</code></td>
-<td>ready-made scientific examples and benchmarks</td>
-<td>run a named design</td>
+<td>Time features</td>
+<td><code>generate(dimensions, rng)</code></td>
+<td><code>TimeFeatures</code></td>
+</tr>
+<tr class="even">
+<td>Untreated outcomes</td>
+<td><code>generate(context, rng)</code></td>
+<td><code>Draw</code> containing <span class="math inline">\(Y(0)\)</span></td>
+</tr>
+<tr class="odd">
+<td>Treatment effects</td>
+<td><code>generate(context, rng)</code></td>
+<td><code>Draw</code> containing realized effects</td>
 </tr>
 </tbody>
 </table>
-<p>Root-level imports also work. The documentation uses module names because <code>designs.baker(...)</code> and <code>primitives.LowRankFactorOutcome(...)</code> show where each object belongs.</p>
+<p>Effect models may put the full potential-effect matrix in <code>draw.metadata[&quot;effect_surface&quot;]</code>. It must agree with realized effects on treated cells. If omitted, the realized-effect matrix is used, with zero potential effects on untreated cells.</p>
+<p>Subclass <code>outcomes.Outcome</code> to add <code>+</code> and scalar multiplication to a custom outcome model. Structural models can also be combined through <code>outcomes.Sum</code>.</p>
 </section>
-<section id="write-a-custom-component" class="level2" data-number="3">
-<h2 data-number="3" class="anchored" data-anchor-id="write-a-custom-component"><span class="header-section-number">3</span> Write a custom component</h2>
-<p>Each component satisfies a small protocol:</p>
-<ul>
-<li><code>UnitFeatureModel.generate(dimensions, rng)</code> returns a <code>UnitFeatureDraw</code>.</li>
-<li><code>AssignmentModel.assign(context, rng)</code> returns a <code>ComponentDraw</code>.</li>
-<li><code>TimeFeatureModel.generate(dimensions, rng)</code> returns a <code>TimeFeatureDraw</code>.</li>
-<li><code>OutcomeModel.generate(context, rng)</code> returns untreated outcomes.</li>
-<li><code>EffectModel.generate(context, rng)</code> returns realized effects.</li>
-</ul>
-<p>The protocols are structural. A custom dataclass does not need to inherit from a package base class. It only needs the correct method and return type.</p>
-</section>
-<section id="matrix-conventions" class="level2" data-number="4">
-<h2 data-number="4" class="anchored" data-anchor-id="matrix-conventions"><span class="header-section-number">4</span> Matrix conventions</h2>
-<p>All panel matrices use <code>(unit, time)</code> order. For <span class="math inline">\(N\)</span> units and <span class="math inline">\(T\)</span> periods, each matrix has shape <span class="math inline">\(N \times T\)</span>.</p>
+<section id="matrix-and-time-conventions" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="matrix-and-time-conventions"><span class="header-section-number">5</span> Matrix and time conventions</h2>
+<p>Matrices have shape <code>(unit, period)</code>. Positions are zero-based, including adoption periods. <code>unit_ids</code> and <code>time_ids</code> are labels; changing them does not change time positions used by models.</p>
 <table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>Matrix</th>
-<th>Definition</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
@@ -5281,7 +5310,7 @@ height: auto;
 </tr>
 <tr class="even">
 <td><code>treatment</code></td>
-<td>binary assignment <span class="math inline">\(D\)</span></td>
+<td>binary treatment <span class="math inline">\(D\)</span></td>
 </tr>
 <tr class="odd">
 <td><code>untreated_outcome</code></td>
@@ -5289,7 +5318,7 @@ height: auto;
 </tr>
 <tr class="even">
 <td><code>effect_surface</code></td>
-<td>effect if treated, <span class="math inline">\(\tau\)</span></td>
+<td>potential effect <span class="math inline">\(\tau\)</span> as defined by the effect model</td>
 </tr>
 <tr class="odd">
 <td><code>treatment_effect</code></td>
@@ -5297,39 +5326,22 @@ height: auto;
 </tr>
 </tbody>
 </table>
-<p>The simulator enforces</p>
+<p>The simulator checks finite values, matrix shapes, binary treatment, and</p>
 <p><span class="math display">\[
 Y = Y(0) + D \odot \tau.
 \]</span></p>
-<p>It rejects non-finite values, mismatched shapes, non-binary treatment, a realized effect outside treated cells, and a broken causal identity.</p>
+<p>For absorbing treatment, <code>adoption_times</code> gives the first treated position. Never-treated units use <code>n_periods</code>. Cohort summaries reject treatment schedules that switch off after adoption. A panel without treatment has no defined ATT; its printable summary reports <code>None</code>.</p>
 </section>
-<section id="read-only-results" class="level2" data-number="5">
-<h2 data-number="5" class="anchored" data-anchor-id="read-only-results"><span class="header-section-number">5</span> Read-only results</h2>
-<p><code>PanelDataset</code> copies its input arrays and marks them read-only. This prevents an estimator from changing stored untreated outcomes or effects by accident. Metadata and annotations are also frozen.</p>
-<p>The result supplies:</p>
-<ul>
-<li><code>as_arrays()</code> for matrix estimators;</li>
-<li><code>as_long_dict()</code> for data-frame and formula estimators;</li>
-<li><code>true_att</code> for the average realized treated-cell effect;</li>
-<li><code>truth.cohort_event()</code> for supported cohort-by-event-time cells;</li>
-<li><code>truth.event_study()</code> for event-time aggregates;</li>
-<li><code>truth.att_by_cohort()</code> for cohort ATT values.</li>
-</ul>
+<section id="randomness-and-replication" class="level2" data-number="6">
+<h2 data-number="6" class="anchored" data-anchor-id="randomness-and-replication"><span class="header-section-number">6</span> Randomness and replication</h2>
+<p><code>simulate(seed=42)</code> uses separate streams for unit features, assignment, time features, outcomes, and effects. Adding an outcome model therefore does not consume random draws from assignment. Reusing a seed reproduces a draw.</p>
+<p><code>replicates(n, seed=42)</code> yields independent panels one at a time. Reusing its seed reproduces the sequence, and increasing <code>n</code> retains the same prefix. Passing a NumPy <code>SeedSequence</code> does not advance the caller’s object.</p>
+<p>Use <code>core.RandomStreams</code> to set component seeds individually. Pass an explicit <code>rng=numpy.random.default_rng(42)</code> when you want one shared stream instead. Supply only one of <code>seed</code>, <code>rng</code>, or <code>streams</code>.</p>
 </section>
-<section id="randomness" class="level2" data-number="6">
-<h2 data-number="6" class="anchored" data-anchor-id="randomness"><span class="header-section-number">6</span> Randomness</h2>
-<p><code>simulate(seed=42)</code> uses one shared NumPy generator. This is convenient and preserves earlier package behavior.</p>
-<p><code>SimulationSeeds.from_seed(42)</code> creates separate feature, assignment, time-feature, outcome, and effect streams. Use it when adding a new outcome component must not change the assignment draw.</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> core, designs</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>simulator <span class="op">=</span> designs.baker_design()</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>panel <span class="op">=</span> simulator.simulate(streams<span class="op">=</span>core.SimulationSeeds.from_seed(<span class="dv">42</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Never set NumPy’s process-wide random seed for package simulations.</p>
-</section>
-<section id="what-belongs-in-this-package" class="level2" data-number="7">
-<h2 data-number="7" class="anchored" data-anchor-id="what-belongs-in-this-package"><span class="header-section-number">7</span> What belongs in this package</h2>
-<p>The package contains reusable simulation code and ready-made designs. Estimator implementations, paper builds, experiment schedulers, and saved results stay in the analysis project. Tutorials can still call external estimators.</p>
-<p>As a result, a design still works when an estimator library changes, and different estimators can receive exactly the same read-only panel.</p>
+<section id="data-ownership-and-processes" class="level2" data-number="7">
+<h2 data-number="7" class="anchored" data-anchor-id="data-ownership-and-processes"><span class="header-section-number">7</span> Data ownership and processes</h2>
+<p>A panel owns read-only copies of its arrays and metadata. <code>to_arrays(copy=True)</code> returns writable copies; <code>to_pandas()</code> also returns independent writable data. Table exports omit counterfactuals unless <code>include_truth=True</code> is requested.</p>
+<p>Built-in designs and panels can be pickled for multiprocessing. Standard Python pickling requires custom functions to be defined at module level. In scripts that start worker processes, use an <code>if __name__ == &quot;__main__&quot;:</code> guard.</p>
 
 
 </section>

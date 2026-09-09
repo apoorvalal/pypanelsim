@@ -11,10 +11,10 @@ regression?](https://arxiv.org/abs/2503.05125). The package generates null and
 alternative effect patterns; the test statistic belongs in the analysis code.
 
 ```{python}
+from pypanelsim import designs, effects
+
 import matplotlib.pyplot as plt
 import numpy as np
-
-from pypanelsim import designs
 ```
 
 ## Two different heterogeneity questions
@@ -26,8 +26,8 @@ The cohort family asks whether adoption cohorts share the same event-time path.
 It uses three cohorts and correlated untreated errors.
 
 ```{python}
-print("temporal:", designs.available_ftest_temporal_designs())
-print("cohort:", designs.available_ftest_cohort_designs())
+print("temporal:", designs.variants("ftest_temporal"))
+print("cohort:", designs.variants("ftest_cohort"))
 ```
 
 ## Temporal alternatives
@@ -43,7 +43,7 @@ temporal_config = designs.FTestTemporalConfig(
     max_effect=1.0,
 )
 
-for name in designs.available_ftest_temporal_designs():
+for name in designs.variants("ftest_temporal"):
     profile = designs.ftest_temporal_profile(
         name,
         config=temporal_config,
@@ -56,8 +56,7 @@ for name in designs.available_ftest_temporal_designs():
 #| label: fig-ftest-temporal-profiles
 #| fig-cap: "The seven single-cohort temporal effect alternatives."
 #| fig-alt: "Seven small line charts show constant, linear, plateau, hump, delayed, sign-changing, and fading temporal effect paths."
-
-temporal_names = designs.available_ftest_temporal_designs()
+temporal_names = designs.variants("ftest_temporal")
 figure, axes = plt.subplots(
     2,
     4,
@@ -76,7 +75,7 @@ for axis, name in zip(axes.ravel(), temporal_names, strict=False):
     axis.set_title(name.replace("_", " "))
     axis.set_xlabel("event time")
     axis.set_ylabel("effect")
-for axis in axes.ravel()[len(temporal_names):]:
+for axis in axes.ravel()[len(temporal_names) :]:
     axis.set_visible(False)
 plt.show()
 ```
@@ -86,11 +85,8 @@ and AR(1) error. The treatment path begins at `adoption_period`.
 
 ```{python}
 temporal_panel = designs.ftest_temporal(
-    "positive_then_negative",
-    config=temporal_config,
-    profile_seed=42,
-    seed=17,
-)
+    "positive_then_negative", config=temporal_config, profile_seed=42
+).simulate(seed=17)
 
 print(temporal_panel.shape)
 print(round(temporal_panel.true_att, 3))
@@ -108,11 +104,10 @@ homogeneous null to large cohort differences and selection on gains.
 ```{python}
 cohort_config = designs.FTestCohortConfig(n_units=240)
 
-for name in designs.available_ftest_cohort_designs():
+for name in designs.variants("ftest_cohort"):
     profiles = designs.ftest_cohort_profiles(name, config=cohort_config)
     first_values = {
-        cohort: round(float(path[0]), 2)
-        for cohort, path in profiles.items()
+        cohort: round(float(path[0]), 2) for cohort, path in profiles.items()
     }
     print(name, first_values)
 ```
@@ -121,8 +116,7 @@ for name in designs.available_ftest_cohort_designs():
 #| label: fig-ftest-cohort-profiles
 #| fig-cap: "Cohort-specific paths for the seven effect-pattern alternatives."
 #| fig-alt: "Seven small line charts compare cohort-specific effect paths under the F-test heterogeneity alternatives."
-
-cohort_names = designs.available_ftest_cohort_designs()
+cohort_names = designs.variants("ftest_cohort")
 figure, axes = plt.subplots(
     2,
     4,
@@ -142,7 +136,7 @@ for axis, name in zip(axes.ravel(), cohort_names, strict=False):
     axis.set_title(name.replace("_", " "))
     axis.set_xlabel("event time")
     axis.set_ylabel("effect")
-for axis in axes.ravel()[len(cohort_names):]:
+for axis in axes.ravel()[len(cohort_names) :]:
     axis.set_visible(False)
 axes.ravel()[0].legend(fontsize=7)
 plt.show()
@@ -152,10 +146,8 @@ Run one alternative and inspect the supported cohort-event cells:
 
 ```{python}
 cohort_panel = designs.ftest_cohort(
-    "selection_on_gains",
-    config=cohort_config,
-    seed=17,
-)
+    "selection_on_gains", config=cohort_config
+).simulate(seed=17)
 
 truth = cohort_panel.truth.cohort_event(event_times=(-2, -1, 0, 1, 2, 3))
 for cohort in np.unique(truth["cohort"]):
@@ -179,7 +171,6 @@ outcome heatmaps also show their different untreated dependence structures.
 #| label: fig-ftest-realized-panels
 #| fig-cap: "Observed outcomes and treatment for one temporal and one cohort-heterogeneity design."
 #| fig-alt: "Four heatmaps show observed outcomes and treatment for one temporal-effect alternative and one cohort-heterogeneity alternative."
-
 realized_panels = (
     ("Temporal alternative", temporal_panel),
     ("Cohort alternative", cohort_panel),
@@ -214,18 +205,16 @@ The built-in family uses the same classes available to user code. Cohort effects
 are specified as a map from adoption period to an event-time array.
 
 ```{python}
-from pypanelsim import primitives
-
 profiles = designs.ftest_cohort_profiles(
     "novelty_effects",
     config=cohort_config,
 )
-effect_model = primitives.CohortEventTimeEffect(profiles)
+effect = effects.CohortEventTime(profiles)
 
-print(type(effect_model).__name__)
+print(type(effect).__name__)
 ```
 
-Pass this effect model to a custom `core.PanelSimulator` when the built-in
+Pass this effect model to a custom `Design` when the built-in
 untreated-outcome or assignment model is not appropriate.
 
 ## Simulation-study use

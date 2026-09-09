@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from types import MappingProxyType
 
 import numpy as np
 
+from ._immutable import FrozenMapping
+from ._validation import integer, integers
 from .core import (
     AssignmentContext,
     Dimensions,
@@ -32,16 +33,26 @@ class FixedCohort:
     """Assign one absorbing treatment cohort.
 
     If ``treated_units`` is omitted, the last ``n_treated`` unit positions are
-    used. Explicit positions permit any unit order without changing the data
-    contract.
+    used. Supply explicit positions to treat a different set of units.
     """
 
     n_treated: int = 40
     adoption_period: int = 40
     treated_units: tuple[int, ...] | None = None
 
-    def assign(self, dimensions: Dimensions, rng: np.random.Generator) -> Draw:
+    def __post_init__(self) -> None:
+        integer("n_treated", self.n_treated, minimum=1)
+        integer("adoption_period", self.adoption_period)
+        if self.treated_units is not None:
+            object.__setattr__(
+                self, "treated_units", integers("treated_units", self.treated_units)
+            )
+
+    def assign(
+        self, context: AssignmentContext | Dimensions, rng: np.random.Generator
+    ) -> Draw:
         del rng
+        dimensions = _as_assignment_context(context).dimensions
         if not 0 < self.n_treated <= dimensions.n_units:
             raise ValueError("n_treated must lie between one and n_units")
         if not 0 <= self.adoption_period < dimensions.n_periods:
@@ -79,14 +90,20 @@ class FixedAdoption:
     adoption_times: Mapping[int, int]
 
     def __post_init__(self) -> None:
+        for unit, period in self.adoption_times.items():
+            integer("treated unit position", unit)
+            integer(f"adoption period for unit {unit}", period)
         object.__setattr__(
             self,
             "adoption_times",
-            MappingProxyType(dict(self.adoption_times)),
+            FrozenMapping(dict(self.adoption_times)),
         )
 
-    def assign(self, dimensions: Dimensions, rng: np.random.Generator) -> Draw:
+    def assign(
+        self, context: AssignmentContext | Dimensions, rng: np.random.Generator
+    ) -> Draw:
         del rng
+        dimensions = _as_assignment_context(context).dimensions
         treatment = np.zeros((dimensions.n_units, dimensions.n_periods), dtype=float)
         normalized: dict[int, int] = {}
         for raw_unit, raw_period in self.adoption_times.items():
@@ -132,12 +149,16 @@ class RandomCohort:
     eligible_units: Sequence[int] | None = None
 
     def __post_init__(self) -> None:
+        integer("n_treated", self.n_treated, minimum=None)
+        integer("adoption_period", self.adoption_period, minimum=None)
         if self.n_treated <= 0:
             raise ValueError("n_treated must be positive")
         if self.adoption_period < 0:
             raise ValueError("adoption_period must be nonnegative")
         if self.eligible_units is not None:
-            object.__setattr__(self, "eligible_units", tuple(self.eligible_units))
+            object.__setattr__(
+                self, "eligible_units", integers("eligible_units", self.eligible_units)
+            )
 
     def assign(
         self,
@@ -193,8 +214,8 @@ class RandomStaggered:
     eligible_units: Sequence[int] | None = None
 
     def __post_init__(self) -> None:
-        periods = tuple(int(value) for value in self.adoption_periods)
-        sizes = tuple(int(value) for value in self.cohort_sizes)
+        periods = integers("adoption_periods", self.adoption_periods)
+        sizes = integers("cohort_sizes", self.cohort_sizes, minimum=1)
         if not periods:
             raise ValueError("adoption_periods must contain at least one cohort")
         if len(periods) != len(sizes):
@@ -208,7 +229,9 @@ class RandomStaggered:
         object.__setattr__(self, "adoption_periods", periods)
         object.__setattr__(self, "cohort_sizes", sizes)
         if self.eligible_units is not None:
-            object.__setattr__(self, "eligible_units", tuple(self.eligible_units))
+            object.__setattr__(
+                self, "eligible_units", integers("eligible_units", self.eligible_units)
+            )
 
     def assign(
         self,
@@ -284,6 +307,7 @@ class Logit:
     unobservable_coefficients: Sequence[float] = ()
 
     def __post_init__(self) -> None:
+        integer("adoption_period", self.adoption_period, minimum=None)
         if self.adoption_period < 0:
             raise ValueError("adoption_period must be nonnegative")
         if not np.isfinite(self.intercept):
@@ -372,7 +396,7 @@ class MultinomialLogit:
     unobservable_coefficients: Sequence[Sequence[float]] = ()
 
     def __post_init__(self) -> None:
-        adoption_periods = tuple(int(value) for value in self.adoption_periods)
+        adoption_periods = integers("adoption_periods", self.adoption_periods)
         if not adoption_periods:
             raise ValueError("adoption_periods must contain at least one cohort")
         if len(set(adoption_periods)) != len(adoption_periods):
@@ -473,6 +497,8 @@ class SparseLogit:
     required_active_features: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
+        integer("adoption_period", self.adoption_period, minimum=None)
+        integer("n_active", self.n_active, minimum=None)
         if self.adoption_period < 0:
             raise ValueError("adoption_period must be nonnegative")
         if self.n_active <= 0:

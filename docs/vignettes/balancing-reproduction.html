@@ -4992,7 +4992,7 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Synthetic panels with visible assumptions</span></a>
+ <span class="menu-text">Synthetic panel data with known effects</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -5115,25 +5115,25 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../reference/core.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Core API</span></a>
+ <span class="menu-text">Design and Panel</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../reference/primitives.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Building-block API</span></a>
+  <a href="../reference/models.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Models</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../reference/designs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Design API</span></a>
+ <span class="menu-text">Preset settings</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../reference/registry.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Registry API</span></a>
+  <a href="../reference/catalog.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Design discovery</span></a>
   </div>
 </li>
       </ul>
@@ -5267,7 +5267,7 @@ Z_j=
 </section>
 <section id="read-the-matched-grid" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="read-the-matched-grid"><span class="header-section-number">3</span> Read the matched grid</h2>
-<div id="c2f6ab90" class="cell" data-execution_count="1">
+<div id="e9f79c3e" class="cell" data-execution_count="1">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
@@ -5278,11 +5278,12 @@ Z_j=
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>comparison <span class="op">=</span> pd.read_csv(comparison_path)</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;matched cells:&quot;</span>, <span class="bu">len</span>(comparison))</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;all keys unique:&quot;</span>, <span class="kw">not</span> comparison.duplicated(</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    [<span class="st">&quot;family&quot;</span>, <span class="st">&quot;setting&quot;</span>, <span class="st">&quot;frame&quot;</span>, <span class="st">&quot;outcome&quot;</span>]</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>).<span class="bu">any</span>())</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;R replications per cell:&quot;</span>, <span class="bu">sorted</span>(comparison[<span class="st">&quot;n_r&quot;</span>].unique()))</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;Python replications per cell:&quot;</span>, <span class="bu">sorted</span>(comparison[<span class="st">&quot;n_python&quot;</span>].unique()))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;all keys unique:&quot;</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">not</span> comparison.duplicated([<span class="st">&quot;family&quot;</span>, <span class="st">&quot;setting&quot;</span>, <span class="st">&quot;frame&quot;</span>, <span class="st">&quot;outcome&quot;</span>]).<span class="bu">any</span>(),</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;R replications per cell:&quot;</span>, <span class="bu">sorted</span>(comparison[<span class="st">&quot;n_r&quot;</span>].unique()))</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;Python replications per cell:&quot;</span>, <span class="bu">sorted</span>(comparison[<span class="st">&quot;n_python&quot;</span>].unique()))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>matched cells: 398
 all keys unique: True
@@ -5293,7 +5294,7 @@ Python replications per cell: [np.int64(200)]</code></pre>
 </section>
 <section id="main-result" class="level2" data-number="4">
 <h2 data-number="4" class="anchored" data-anchor-id="main-result"><span class="header-section-number">4</span> Main result</h2>
-<div id="95dc10a9" class="cell" data-execution_count="2">
+<div id="0e01251b" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>within_three <span class="op">=</span> <span class="bu">int</span>(comparison[<span class="st">&quot;within_three_mcse&quot;</span>].<span class="bu">sum</span>())</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>maximum <span class="op">=</span> comparison[<span class="st">&quot;standardized_difference&quot;</span>].<span class="bu">abs</span>().<span class="bu">max</span>()</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>median <span class="op">=</span> comparison[<span class="st">&quot;standardized_difference&quot;</span>].<span class="bu">abs</span>().median()</span>
@@ -5311,7 +5312,7 @@ median absolute standardized difference: 0.551</code></pre>
 </section>
 <section id="largest-discrepancies" class="level2" data-number="5">
 <h2 data-number="5" class="anchored" data-anchor-id="largest-discrepancies"><span class="header-section-number">5</span> Largest discrepancies</h2>
-<div id="2c0e0c58" class="cell" data-execution_count="3">
+<div id="bad67e3d" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>columns <span class="op">=</span> [</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;family&quot;</span>,</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;setting&quot;</span>,</span>

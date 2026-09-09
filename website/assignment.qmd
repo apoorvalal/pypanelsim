@@ -12,13 +12,13 @@ $N \times T$ binary treatment matrix.
 
 | Scientific design | Class | Main inputs |
 |---|---|---|
-| One fixed treated cohort | `SingleCohortAssignment` | treated unit positions, adoption period |
-| One randomized cohort | `RandomizedSingleCohortAssignment` | cohort size, adoption period |
-| Fixed staggered adoption | `StaggeredAdoption` | unit-to-period map |
-| Randomized staggered adoption | `RandomizedStaggeredAdoption` | periods and cohort sizes |
-| Binary selection | `BinaryLogitAssignment` | observed and latent logit coefficients |
-| Sparse binary selection | `SparseLogitAssignment` | selected covariate indices and coefficients |
-| Multiple adoption categories | `GeneralizedPropensityAssignment` | category-specific logits |
+| One fixed treated cohort | `FixedCohort` | treated unit positions, adoption period |
+| One randomized cohort | `RandomCohort` | cohort size, adoption period |
+| Fixed staggered adoption | `FixedAdoption` | unit-to-period map |
+| Randomized staggered adoption | `RandomStaggered` | periods and cohort sizes |
+| Binary selection | `Logit` | observed and latent logit coefficients |
+| Sparse binary selection | `SparseLogit` | selected covariate indices and coefficients |
+| Multiple adoption categories | `MultinomialLogit` | category-specific logits |
 
 Use randomized assignment to study estimator behavior under known overlap. Use
 feature-dependent assignment to study confounding or conditional identifying
@@ -30,41 +30,44 @@ The examples below share the same features, untreated outcomes, and treatment
 effects. Only assignment changes.
 
 ```{python}
+from pypanelsim import Design, assignments, core, effects, features, outcomes
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pypanelsim import core, primitives
 
-dimensions = core.PanelDimensions(n_units=240, n_periods=48)
-features = primitives.GaussianUnitFeatures(
+dimensions = core.Dimensions(n_units=240, n_periods=48)
+unit_features = features.GaussianUnits(
     n_observables=2,
     n_unobservables=1,
 )
-outcome = primitives.SumOutcomeModel(
+outcome = outcomes.Sum(
     models=(
-        primitives.TwoWayFixedEffectsOutcome(noise_scale=0.4),
-        primitives.LinearFeatureOutcome(
+        outcomes.TwoWayFixedEffects(noise_scale=0.4),
+        outcomes.LinearFeatures(
             level_coefficients=(1.0, -0.5),
             trend_coefficients=(0.0, 0.0),
             source="observables",
         ),
-        primitives.LinearFeatureOutcome(
+        outcomes.LinearFeatures(
             level_coefficients=(0.8,),
             trend_coefficients=(0.0,),
             source="unobservables",
         ),
     )
 )
-effect = primitives.LinearRampEffect(slope=0.12)
+effect = effects.LinearRamp(slope=0.12)
+
 
 def make_simulator(name, assignment):
-    return core.PanelSimulator(
+    return Design(
         name=name,
-        dimensions=dimensions,
-        feature_model=features,
+        n_units=dimensions.n_units,
+        n_periods=dimensions.n_periods,
+        features=unit_features,
         assignment=assignment,
-        outcome_model=outcome,
-        effect_model=effect,
+        outcome=outcome,
+        effect=effect,
     )
 ```
 
@@ -75,7 +78,7 @@ One cohort starts treatment in period 30:
 ```{python}
 randomized = make_simulator(
     "randomized_single_cohort",
-    primitives.RandomizedSingleCohortAssignment(
+    assignments.RandomCohort(
         n_treated=96,
         adoption_period=30,
     ),
@@ -90,7 +93,7 @@ For staggered adoption, give one size for each adoption period:
 ```{python}
 staggered = make_simulator(
     "randomized_staggered",
-    primitives.RandomizedStaggeredAdoption(
+    assignments.RandomStaggered(
         adoption_periods=(24, 30, 36),
         cohort_sizes=(32, 32, 32),
     ),
@@ -103,7 +106,7 @@ These classes sample without replacement. Any unit not sampled is never treated.
 
 ## Selection with a binary logit
 
-For unit $i$, `BinaryLogitAssignment` uses
+For unit $i$, `Logit` uses
 
 $$
 P(A_i=1 \mid X_i,U_i)
@@ -116,7 +119,7 @@ Here $X_i$ is observable to the estimator and $U_i$ is latent.
 ```{python}
 selected = make_simulator(
     "selected_single_cohort",
-    primitives.BinaryLogitAssignment(
+    assignments.Logit(
         adoption_period=30,
         intercept=-0.3,
         observable_coefficients=(0.8, -0.4),
@@ -133,14 +136,14 @@ therefore has unobserved selection by construction.
 
 ## Multiple adoption categories
 
-`GeneralizedPropensityAssignment` assigns each unit to never treated or to one
+`MultinomialLogit` assigns each unit to never treated or to one
 of several adoption periods. Its logits compare each treated category with the
 never-treated reference category.
 
 ```{python}
 multi = make_simulator(
     "selected_staggered",
-    primitives.GeneralizedPropensityAssignment(
+    assignments.MultinomialLogit(
         adoption_periods=(24, 30, 36),
         intercepts=(-0.8, -0.6, -0.9),
         observable_coefficients=(
@@ -167,7 +170,6 @@ patterns differ because assignment changes.
 #| label: fig-assignment-comparison
 #| fig-cap: "A common outcome model under randomized, selected, and staggered treatment assignment."
 #| fig-alt: "Four pairs of heatmaps compare outcomes and treatment under randomized, observed selection, latent selection, and staggered assignment."
-
 assignment_panels = {
     "Randomized cohort": randomized,
     "Randomized staggered": staggered,
@@ -207,17 +209,18 @@ other components. It returns the potential effect for every cell. The simulator
 sets the realized effect to zero outside treated cells.
 
 ```{python}
-heterogeneous_simulator = core.PanelSimulator(
+heterogeneous_simulator = Design(
     name="heterogeneous_effects",
-    dimensions=dimensions,
-    feature_model=features,
-    time_feature_model=primitives.GaussianTimeFeatures(1),
-    assignment=primitives.RandomizedSingleCohortAssignment(
+    n_units=dimensions.n_units,
+    n_periods=dimensions.n_periods,
+    features=unit_features,
+    time_features=features.GaussianTime(1),
+    assignment=assignments.RandomCohort(
         n_treated=80,
         adoption_period=30,
     ),
-    outcome_model=outcome,
-    effect_model=lambda context: (
+    outcome=outcome,
+    effect=lambda context: (
         (
             1.0
             + 0.45 * context.observables[:, 0]
@@ -234,7 +237,6 @@ heterogeneous_panel = heterogeneous_simulator.simulate(seed=42)
 #| label: fig-heterogeneous-effects
 #| fig-cap: "Observed outcomes, treatment, and the realized heterogeneous effect."
 #| fig-alt: "Three heatmaps show observed outcomes, treatment, and realized heterogeneous effects after sorting units by average effect."
-
 order = np.argsort(heterogeneous_panel.effect_surface.mean(axis=1), kind="stable")
 figure, axes = plt.subplots(1, 3, figsize=(14, 4.5), constrained_layout=True)
 plot_panels = (
@@ -280,4 +282,4 @@ Metadata records what the assignment step drew. A design name alone does not
 state an identifying assumption. Report whether assignment is random, depends
 on observed features, or depends on latent features.
 
-See the [building-block API](reference/primitives.qmd) for parameter definitions.
+See the [building-block API](reference/models.qmd) for parameter definitions.

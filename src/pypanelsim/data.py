@@ -4,11 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
-from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from numpy.typing import NDArray
+
+from ._immutable import FrozenMapping, freeze
+
+if TYPE_CHECKING:
+    import pandas as pd
+    import polars as pl
+
+    from .truth import PanelTruth
 
 FloatMatrix = NDArray[np.float64]
 IntVector = NDArray[np.int64]
@@ -64,23 +71,7 @@ def _readonly_annotations(
             )
         array.setflags(write=False)
         annotations[name] = array
-    return MappingProxyType(annotations)
-
-
-def _freeze_value(value: Any) -> Any:
-    if isinstance(value, np.ndarray):
-        array = np.array(value, copy=True)
-        array.setflags(write=False)
-        return array
-    if isinstance(value, Mapping):
-        return MappingProxyType(
-            {key: _freeze_value(item) for key, item in value.items()}
-        )
-    if isinstance(value, list | tuple):
-        return tuple(_freeze_value(item) for item in value)
-    if isinstance(value, set | frozenset):
-        return frozenset(_freeze_value(item) for item in value)
-    return value
+    return FrozenMapping(annotations)
 
 
 @dataclass(frozen=True, slots=True, repr=False, eq=False)
@@ -211,7 +202,7 @@ class Panel:
                 axis_name="time",
             ),
         )
-        object.__setattr__(self, "metadata", _freeze_value(dict(self.metadata)))
+        object.__setattr__(self, "metadata", freeze(dict(self.metadata)))
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -313,7 +304,7 @@ class Panel:
         return float(self.treatment_effect[treated_cells].mean())
 
     @property
-    def truth(self):
+    def truth(self) -> PanelTruth:
         """Return dependency-free cohort and event-time truth summaries."""
 
         from .truth import PanelTruth
@@ -401,11 +392,11 @@ class Panel:
             return {name: np.array(value, copy=True) for name, value in columns.items()}
         for value in columns.values():
             value.setflags(write=False)
-        return MappingProxyType(columns)
+        return FrozenMapping(columns)
 
     def to_pandas(
         self, *, include_truth: bool = False, include_annotations: bool = True
-    ):
+    ) -> pd.DataFrame:
         """Return a pandas DataFrame with writable columns.
 
         Install the optional dependency with ``uv add pandas``.
@@ -429,7 +420,7 @@ class Panel:
 
     def to_polars(
         self, *, include_truth: bool = False, include_annotations: bool = True
-    ):
+    ) -> pl.DataFrame:
         """Return a Polars DataFrame; install with ``uv add polars``."""
 
         try:

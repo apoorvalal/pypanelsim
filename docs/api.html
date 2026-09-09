@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Find a public class or function by task.">
+<meta name="description" content="Find a class or function by what you want to do.">
 
 <title>API map – pypanelsim</title>
 <style>
@@ -4853,7 +4853,7 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Synthetic panels with visible assumptions</span></a>
+ <span class="menu-text">Synthetic panel data with known effects</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -4976,25 +4976,25 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./reference/core.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Core API</span></a>
+ <span class="menu-text">Design and Panel</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./reference/primitives.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Building-block API</span></a>
+  <a href="./reference/models.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Models</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./reference/designs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Design API</span></a>
+ <span class="menu-text">Preset settings</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./reference/registry.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Registry API</span></a>
+  <a href="./reference/catalog.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Design discovery</span></a>
   </div>
 </li>
       </ul>
@@ -5021,20 +5021,11 @@ height: auto;
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
-        <nav id="TOC" role="doc-toc" class="toc-active">
-    <h2 id="toc-title">On this page</h2>
-   
-  <ul>
-  <li><a href="#by-task" id="toc-by-task" class="nav-link active" data-scroll-target="#by-task"><span class="header-section-number">1</span> By task</a></li>
-  <li><a href="#constructor-and-direct-draw-convention" id="toc-constructor-and-direct-draw-convention" class="nav-link" data-scroll-target="#constructor-and-direct-draw-convention"><span class="header-section-number">2</span> Constructor and direct-draw convention</a></li>
-  <li><a href="#supported-imports" id="toc-supported-imports" class="nav-link" data-scroll-target="#supported-imports"><span class="header-section-number">3</span> Supported imports</a></li>
-  <li><a href="#error-conventions" id="toc-error-conventions" class="nav-link" data-scroll-target="#error-conventions"><span class="header-section-number">4</span> Error conventions</a></li>
-  </ul>
-<div class="toc-actions"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/api.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+        
     </div>
 <!-- main -->
-<main class="content column-body" id="quarto-document-content">
+<main class="content column-page-right" id="quarto-document-content">
 
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./api.html">API reference</a></li><li class="breadcrumb-item"><a href="./api.html">API map</a></li></ol></nav>
 <div class="quarto-title">
@@ -5043,12 +5034,12 @@ height: auto;
 
 <div>
   <div class="description">
-    Find a public class or function by task.
+    Find a class or function by what you want to do.
   </div>
 </div>
 
 
-<div class="quarto-title-meta column-body">
+<div class="quarto-title-meta column-page-right">
 
     
   
@@ -5060,80 +5051,84 @@ height: auto;
 </header>
 
 
-<p>Most code starts with one of three modules:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> core, designs, primitives</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Root-level imports also work. The documentation keeps the module name because it shows what each object does.</p>
-<section id="by-task" class="level2" data-number="1">
-<h2 data-number="1" class="anchored" data-anchor-id="by-task"><span class="header-section-number">1</span> By task</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> designs</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <table class="caption-top table">
 <thead>
 <tr class="header">
 <th>Task</th>
-<th>Start with</th>
+<th>API</th>
 <th>Reference</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Define dimensions and compose a simulation</td>
-<td><code>core.PanelSimulator</code></td>
-<td><a href="./reference/core.html">Core</a></td>
+<td>Specify a custom simulation</td>
+<td><code>Design(...)</code></td>
+<td><a href="./reference/core.html">Design and Panel</a></td>
 </tr>
 <tr class="even">
-<td>Inspect arrays, identifiers, annotations, and known effects</td>
-<td><code>core.PanelDataset</code></td>
-<td><a href="./reference/core.html">Core</a></td>
+<td>Draw a panel</td>
+<td><code>design.simulate(seed=42)</code></td>
+<td><a href="./reference/core.html">Design and Panel</a></td>
 </tr>
 <tr class="odd">
-<td>Make randomness stable by component</td>
-<td><code>core.SimulationSeeds</code></td>
-<td><a href="./reference/core.html">Core</a></td>
+<td>Generate replications</td>
+<td><code>design.replicates(100, seed=42)</code></td>
+<td><a href="./reference/core.html">Design and Panel</a></td>
 </tr>
 <tr class="even">
-<td>Choose a feature or assignment model</td>
-<td><code>primitives</code></td>
-<td><a href="./reference/primitives.html">Building blocks</a></td>
+<td>Change settings</td>
+<td><code>design.replace(effect=2.0)</code></td>
+<td><a href="./reference/core.html">Design and Panel</a></td>
 </tr>
 <tr class="odd">
-<td>Choose an untreated-outcome model</td>
-<td><code>primitives</code></td>
-<td><a href="./reference/primitives.html">Building blocks</a></td>
+<td>Choose who is treated</td>
+<td><code>assignments</code></td>
+<td><a href="./reference/models.html">Models</a></td>
 </tr>
 <tr class="even">
-<td>Choose a treatment-effect model</td>
-<td><code>primitives</code></td>
-<td><a href="./reference/primitives.html">Building blocks</a></td>
+<td>Generate features or outcomes</td>
+<td><code>features</code>, <code>outcomes</code></td>
+<td><a href="./reference/models.html">Models</a></td>
 </tr>
 <tr class="odd">
-<td>Run a ready-made design</td>
-<td><code>designs</code></td>
-<td><a href="./reference/designs.html">Designs</a></td>
+<td>Specify treatment effects</td>
+<td><code>effects</code>, <code>profiles</code></td>
+<td><a href="./reference/models.html">Models</a></td>
 </tr>
 <tr class="even">
-<td>Register local design factories</td>
-<td><code>core.DGPRegistry</code></td>
-<td><a href="./reference/registry.html">Registry</a></td>
+<td>Find a preset and its parameters</td>
+<td><code>designs.available()</code>, <code>designs.describe(name)</code></td>
+<td><a href="./reference/catalog.html">Discovery</a></td>
+</tr>
+<tr class="odd">
+<td>Construct a research design</td>
+<td><code>designs.baker(...)</code>, <code>designs.lepskii(...)</code></td>
+<td><a href="./reference/designs.html">Preset settings</a></td>
+</tr>
+<tr class="even">
+<td>Export observed data</td>
+<td><code>panel.to_arrays()</code>, <code>panel.to_pandas()</code></td>
+<td><a href="./interoperability.html">Export</a></td>
+</tr>
+<tr class="odd">
+<td>Inspect known effects</td>
+<td><code>panel.true_att</code>, <code>panel.truth.event_study()</code></td>
+<td><a href="./reference/core.html">Design and Panel</a></td>
+</tr>
+<tr class="even">
+<td>Implement a custom model</td>
+<td>types in <code>core</code></td>
+<td><a href="./architecture.html">Simulation steps</a></td>
 </tr>
 </tbody>
 </table>
-</section>
-<section id="constructor-and-direct-draw-convention" class="level2" data-number="2">
-<h2 data-number="2" class="anchored" data-anchor-id="constructor-and-direct-draw-convention"><span class="header-section-number">2</span> Constructor and direct-draw convention</h2>
-<p>Ready-made families use two related functions:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>simulator <span class="op">=</span> designs.baker_design()</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>panel <span class="op">=</span> designs.baker(seed<span class="op">=</span><span class="dv">42</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>The <code>_design</code> function returns a reusable <code>PanelSimulator</code>. The shorter function runs one draw and returns a <code>PanelDataset</code>.</p>
-</section>
-<section id="supported-imports" class="level2" data-number="3">
-<h2 data-number="3" class="anchored" data-anchor-id="supported-imports"><span class="header-section-number">3</span> Supported imports</h2>
-<p><code>core</code>, <code>primitives</code>, and <code>designs</code> form the documented public API. Objects imported from internal modules can change. Public names follow the package’s release and deprecation policy.</p>
-</section>
-<section id="error-conventions" class="level2" data-number="4">
-<h2 data-number="4" class="anchored" data-anchor-id="error-conventions"><span class="header-section-number">4</span> Error conventions</h2>
-<p>Constructors validate configuration values at creation. Simulation validates drawn matrix shapes, finite values, binary treatment, and the causal identity. Errors identify the failed field or component. A component should not silently turn an invalid probability model into a valid one.</p>
+<p>Every preset returns a <code>Design</code>; every <code>simulate</code> call returns a <code>Panel</code>.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>design <span class="op">=</span> designs.baker()</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>panel <span class="op">=</span> design.simulate(seed<span class="op">=</span><span class="dv">42</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>For scripts and agents, <code>designs.describe(name)</code> returns JSON-compatible parameter information. The command-line equivalents are documented under <a href="./reference/catalog.html">Discovery</a>. A compact guide is available in <a href="llms.txt">llms.txt</a>.</p>
 
 
-</section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
@@ -5705,4 +5700,4 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 
 
 
-<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/api.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/api.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

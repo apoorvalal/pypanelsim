@@ -5,7 +5,7 @@ description: "See what the automated checks cover and where the research designs
 
 ## Automated checks
 
-The repository checks three things.
+The repository checks simulation results, packaging, and documentation.
 
 ### Unit tests
 
@@ -21,16 +21,25 @@ configurations and public imports.
 ### Built packages
 
 The wheel is built and installed into a fresh environment. A smoke test imports
-`core`, `primitives`, and `designs`, then creates and exports a panel.
+`Design`, `Panel`, and the model modules, then creates and exports a panel.
+Discovery tests cover every built-in variant, its parameter defaults, and
+pickle round trips. A spawned-worker test checks multiprocessing.
+
+### Documentation
+
+The site audit checks local links, anchors, images, Python syntax, and visible
+code blocks. Tutorial builds execute the examples, including PyFixest and
+crabbymetrics applications.
 
 ## Standard commands
 
 ```bash
-uv sync --extra docs --extra estimators
-uv run ruff format --check src tests examples website
-uv run ruff check src tests examples website
+uv sync --extra docs --extra estimators --extra polars
+uv run ruff format --check .
+uv run ruff check .
 uv run pytest
-uv run quarto render website --execute
+QUARTO_PYTHON="$PWD/.venv/bin/python" uv run quarto render website --execute -M freeze:false --execute-daemon 0
+uv run python scripts/check_docs.py
 uv build
 ```
 

@@ -62,9 +62,10 @@ comparison_path = Path("results/r_python_rmse_comparison.csv")
 comparison = pd.read_csv(comparison_path)
 
 print("matched cells:", len(comparison))
-print("all keys unique:", not comparison.duplicated(
-    ["family", "setting", "frame", "outcome"]
-).any())
+print(
+    "all keys unique:",
+    not comparison.duplicated(["family", "setting", "frame", "outcome"]).any(),
+)
 print("R replications per cell:", sorted(comparison["n_r"].unique()))
 print("Python replications per cell:", sorted(comparison["n_python"].unique()))
 ```
@@ -115,7 +116,6 @@ in units of their combined Monte Carlo standard error.
 #| label: fig-balancing-agreement
 #| fig-cap: "R and Python RMSE agreement across 398 matched simulation cells."
 #| fig-alt: "A scatter plot compares R and Python RMSE values by design family, and a histogram shows standardized differences."
-
 figure, axes = plt.subplots(1, 2, figsize=(13, 5), constrained_layout=True)
 families = sorted(comparison["family"].unique())
 for family in families:

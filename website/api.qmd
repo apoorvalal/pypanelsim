@@ -1,51 +1,35 @@
 ---
 title: "API map"
-description: "Find a public class or function by task."
+description: "Find a class or function by what you want to do."
 ---
 
-Most code starts with one of three modules:
-
 ```python
-from pypanelsim import core, designs, primitives
+from pypanelsim import designs
 ```
 
-Root-level imports also work. The documentation keeps the module name because
-it shows what each object does.
-
-## By task
-
-| Task | Start with | Reference |
+| Task | API | Reference |
 |---|---|---|
-| Define dimensions and compose a simulation | `core.PanelSimulator` | [Core](reference/core.qmd) |
-| Inspect arrays, identifiers, annotations, and known effects | `core.PanelDataset` | [Core](reference/core.qmd) |
-| Make randomness stable by component | `core.SimulationSeeds` | [Core](reference/core.qmd) |
-| Choose a feature or assignment model | `primitives` | [Building blocks](reference/primitives.qmd) |
-| Choose an untreated-outcome model | `primitives` | [Building blocks](reference/primitives.qmd) |
-| Choose a treatment-effect model | `primitives` | [Building blocks](reference/primitives.qmd) |
-| Run a ready-made design | `designs` | [Designs](reference/designs.qmd) |
-| Register local design factories | `core.DGPRegistry` | [Registry](reference/registry.qmd) |
+| Specify a custom simulation | `Design(...)` | [Design and Panel](reference/core.qmd) |
+| Draw a panel | `design.simulate(seed=42)` | [Design and Panel](reference/core.qmd) |
+| Generate replications | `design.replicates(100, seed=42)` | [Design and Panel](reference/core.qmd) |
+| Change settings | `design.replace(effect=2.0)` | [Design and Panel](reference/core.qmd) |
+| Choose who is treated | `assignments` | [Models](reference/models.qmd) |
+| Generate features or outcomes | `features`, `outcomes` | [Models](reference/models.qmd) |
+| Specify treatment effects | `effects`, `profiles` | [Models](reference/models.qmd) |
+| Find a preset and its parameters | `designs.available()`, `designs.describe(name)` | [Discovery](reference/catalog.qmd) |
+| Construct a research design | `designs.baker(...)`, `designs.lepskii(...)` | [Preset settings](reference/designs.qmd) |
+| Export observed data | `panel.to_arrays()`, `panel.to_pandas()` | [Export](interoperability.qmd) |
+| Inspect known effects | `panel.true_att`, `panel.truth.event_study()` | [Design and Panel](reference/core.qmd) |
+| Implement a custom model | types in `core` | [Simulation steps](architecture.md) |
 
-## Constructor and direct-draw convention
-
-Ready-made families use two related functions:
+Every preset returns a `Design`; every `simulate` call returns a `Panel`.
 
 ```python
-simulator = designs.baker_design()
-panel = designs.baker(seed=42)
+design = designs.baker()
+panel = design.simulate(seed=42)
 ```
 
-The `_design` function returns a reusable `PanelSimulator`. The shorter function
-runs one draw and returns a `PanelDataset`.
-
-## Supported imports
-
-`core`, `primitives`, and `designs` form the documented public API. Objects
-imported from internal modules can change. Public names follow the package's
-release and deprecation policy.
-
-## Error conventions
-
-Constructors validate configuration values at creation. Simulation validates
-drawn matrix shapes, finite values, binary treatment, and the causal identity.
-Errors identify the failed field or component. A component should not silently
-turn an invalid probability model into a valid one.
+For scripts and agents, `designs.describe(name)` returns JSON-compatible
+parameter information. The command-line equivalents are documented under
+[Discovery](reference/catalog.qmd). A compact guide is available in
+[llms.txt](llms.txt).

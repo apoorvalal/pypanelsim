@@ -4,12 +4,11 @@ import pytest
 from pypanelsim.designs import (
     FTestCohortConfig,
     FTestTemporalConfig,
-    available_ftest_cohort_designs,
-    available_ftest_temporal_designs,
     ftest_cohort,
     ftest_cohort_profiles,
     ftest_temporal,
     ftest_temporal_profile,
+    variants,
 )
 
 TEMPORAL_NAMES = (
@@ -34,8 +33,8 @@ COHORT_NAMES = (
 
 
 def test_ftest_catalogs_match_both_paper_suites() -> None:
-    assert available_ftest_temporal_designs() == TEMPORAL_NAMES
-    assert available_ftest_cohort_designs() == COHORT_NAMES
+    assert variants("ftest_temporal") == TEMPORAL_NAMES
+    assert variants("ftest_cohort") == COHORT_NAMES
 
 
 @pytest.mark.parametrize("name", TEMPORAL_NAMES)

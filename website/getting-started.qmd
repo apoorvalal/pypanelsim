@@ -5,38 +5,33 @@ jupyter: python3
 ---
 
 This tutorial runs a ready-made design, inspects the known effects, and then
-builds a second design from reusable components. The full page runs in a few
-seconds.
+builds a second design from reusable components. The second half fits PyFixest
+and crabbymetrics estimators to panels with additive and interactive effects.
 
 ## Install and import
 
 ```bash
 uv add "pypanelsim @ git+https://github.com/apoorvalal/pypanelsim.git"
+uv add matplotlib pandas
 ```
 
 ```{python}
+from pypanelsim import Design, assignments, designs, effects, features, outcomes
+
 import matplotlib.pyplot as plt
 import numpy as np
-
-from pypanelsim import core, designs, primitives
 ```
 
-The three modules have distinct jobs:
-
-- `core` contains the simulator, results, and random-stream tools.
-- `primitives` contains reusable feature, assignment, outcome, and effect models.
-- `designs` contains ready-made simulation designs.
+`designs` contains ready-made designs. The other model modules are named for
+their role. `Design` combines those models into a reusable simulation.
 
 ## Run a ready-made design
 
 ```{python}
-panel = designs.classic_factor(overlap=1.0, seed=17)
-
-print("name:", panel.name)
-print("shape:", panel.shape)
-print("treated units:", panel.treated_units.size)
-print("adoption period:", panel.adoption_times[panel.ever_treated][0])
-print("true ATT:", round(panel.true_att, 3))
+design = designs.classic_factor(overlap=1.0)
+panel = design.simulate(seed=17)
+print(panel)
+print(panel.summary())
 ```
 
 The design has a low-rank untreated outcome and one treated cohort. The
@@ -80,35 +75,24 @@ an estimator.
 
 ## Compose two-way fixed effects and factors
 
-Two-way fixed effects and low-rank factors are reusable outcome models. Combine
-them with `SumOutcomeModel`.
+Two-way fixed effects and low-rank factors are reusable outcome models. Add them
+together with `+`; scalar multiplication sets a component's weight.
 
 ```{python}
-outcome_model = primitives.SumOutcomeModel(
-    models=(
-        primitives.TwoWayFixedEffectsOutcome(
-            unit_effect_scale=1.0,
-            time_effect_scale=0.5,
-            noise_scale=0.2,
-        ),
-        primitives.LowRankFactorOutcome(
-            rank=2,
-            loading_scale=1.0,
-            factor_scale=0.7,
-        ),
-    ),
-    weights=(1.0, 1.0),
-)
+outcome = outcomes.TwoWayFixedEffects(
+    time_effect_scale=0.5, noise_scale=0.2
+) + outcomes.LowRankFactors(rank=2, factor_scale=0.7)
 
-simulator = core.PanelSimulator(
+simulator = Design(
     name="fixed_effects_plus_factors",
-    dimensions=core.PanelDimensions(n_units=200, n_periods=40),
-    assignment=primitives.RandomizedSingleCohortAssignment(
+    n_units=200,
+    n_periods=40,
+    assignment=assignments.RandomCohort(
         n_treated=80,
         adoption_period=25,
     ),
-    outcome_model=outcome_model,
-    effect_model=primitives.LinearRampEffect(slope=0.2),
+    outcome=outcome,
+    effect=effects.LinearRamp(slope=0.2),
 )
 
 composed_panel = simulator.simulate(seed=17)
@@ -118,7 +102,7 @@ print(round(composed_panel.true_att, 3))
 
 ## Compare the two panels
 
-The first panel uses a ready-made one-factor design. The second combines
+The first panel uses a ready-made two-factor design. The second combines
 two-way fixed effects with two latent factors. Sorting units by adoption time
 makes the treated block visible.
 
@@ -126,7 +110,6 @@ makes the treated block visible.
 #| label: fig-getting-started-panels
 #| fig-cap: "Observed outcomes and treatment for a ready-made factor design and a design built from two-way fixed effects and low-rank factors."
 #| fig-alt: "Four heatmaps compare outcomes and treatment in a ready-made factor panel and a panel made from two-way fixed effects plus rank-two factors."
-
 comparisons = (
     ("Ready-made classic factor", panel),
     ("2WFE plus rank-two factors", composed_panel),
@@ -167,21 +150,18 @@ Replace random assignment with selection on observed and unobserved features.
 The outcome and treatment-effect models do not change.
 
 ```{python}
-selected_simulator = core.PanelSimulator(
+selected_simulator = simulator.replace(
     name="selected_fixed_effects_plus_factors",
-    dimensions=core.PanelDimensions(n_units=200, n_periods=40),
-    feature_model=primitives.GaussianUnitFeatures(
+    features=features.GaussianUnits(
         n_observables=2,
         n_unobservables=1,
     ),
-    assignment=primitives.BinaryLogitAssignment(
+    assignment=assignments.Logit(
         adoption_period=25,
         intercept=-0.4,
         observable_coefficients=(0.7, -0.4),
         unobservable_coefficients=(0.8,),
     ),
-    outcome_model=outcome_model,
-    effect_model=primitives.LinearRampEffect(slope=0.2),
 )
 
 selected_panel = selected_simulator.simulate(seed=17)
@@ -194,19 +174,20 @@ print("covariates:", selected_panel.unit_covariate_names)
 Matrix estimators usually need only two arrays:
 
 ```{python}
-outcome, treatment = selected_panel.as_arrays()
+outcome, treatment = selected_panel.to_arrays()
 print(outcome.shape, treatment.shape)
 ```
 
 Formula and data-frame estimators need long columns:
 
 ```{python}
-long_columns = selected_panel.as_long_dict(include_annotations=True)
-print(tuple(long_columns)[:10])
+frame = selected_panel.to_pandas()
+print(frame.head())
 ```
 
-See [Export to other tools](interoperability.qmd) for pandas, Polars,
-Arrow, and R examples.
+This export contains observed outcomes, treatment, covariates, and assignment
+annotations. Request `include_truth=True` only when you need the known effects
+or untreated counterfactuals. See [Export](interoperability.qmd) for more formats.
 
 ## Apply the package with PyFixest and crabbymetrics
 
@@ -214,7 +195,7 @@ Arrow, and R examples.
 packages to run this section:
 
 ```bash
-uv sync --extra docs --extra estimators
+uv add pyfixest "crabbymetrics @ git+https://github.com/apoorvalal/crabbymetrics.git"
 ```
 
 We compare two panels with the same randomized cohort and dynamic treatment
@@ -228,45 +209,44 @@ import pandas as pd
 import pyfixest as pf
 
 application_adoption = 20
-application_dimensions = core.PanelDimensions(n_units=120, n_periods=30)
-application_assignment = primitives.RandomizedSingleCohortAssignment(
+application_assignment = assignments.RandomCohort(
     n_treated=24,
     adoption_period=application_adoption,
 )
-application_effect = primitives.LinearRampEffect(slope=0.2)
+application_effect = effects.LinearRamp(slope=0.2)
 
-additive_application = core.PanelSimulator(
+additive_application = Design(
     name="additive_twfe_application",
-    dimensions=application_dimensions,
+    n_units=120,
+    n_periods=30,
     assignment=application_assignment,
-    outcome_model=primitives.TwoWayFixedEffectsOutcome(
+    outcome=outcomes.TwoWayFixedEffects(
         unit_effect_scale=1.0,
         time_effect_scale=0.5,
         noise_scale=0.75,
     ),
-    effect_model=application_effect,
+    effect=application_effect,
 ).simulate(seed=42)
 
-interactive_application = core.PanelSimulator(
+interactive_application = Design(
     name="interactive_factor_application",
-    dimensions=application_dimensions,
+    n_units=120,
+    n_periods=30,
     assignment=application_assignment,
-    outcome_model=primitives.SumOutcomeModel(
-        models=(
-            primitives.TwoWayFixedEffectsOutcome(
-                unit_effect_scale=1.0,
-                time_effect_scale=0.0,
-                noise_scale=0.0,
-            ),
-            primitives.LowRankFactorOutcome(
-                rank=2,
-                control_loading_mean=-0.1,
-                treated_loading_mean=0.1,
-                noise_scale=0.75,
-            ),
+    outcome=(
+        outcomes.TwoWayFixedEffects(
+            unit_effect_scale=1.0,
+            time_effect_scale=0.0,
+            noise_scale=0.0,
+        )
+        + outcomes.LowRankFactors(
+            rank=2,
+            control_loading_mean=-0.1,
+            treated_loading_mean=0.1,
+            noise_scale=0.75,
         )
     ),
-    effect_model=application_effect,
+    effect=application_effect,
 ).simulate(seed=42)
 ```
 
@@ -278,7 +258,7 @@ errors are clustered by unit.
 
 ```{python}
 def fit_pyfixest(draw):
-    frame = pd.DataFrame(dict(draw.as_long_dict()))
+    frame = draw.to_pandas()
     frame["ever_treated"] = np.repeat(
         draw.ever_treated,
         draw.n_periods,
@@ -298,10 +278,7 @@ def fit_pyfixest(draw):
     event = event_fit.tidy().reset_index()
     term_column = event.columns[0]
     event["period"] = (
-        event[term_column]
-        .astype(str)
-        .str.extract(r"time::(-?\d+)")[0]
-        .astype(int)
+        event[term_column].astype(str).str.extract(r"time::(-?\d+)")[0].astype(int)
     )
     event["event_time"] = event["period"] - application_adoption
     event = event.rename(
@@ -367,7 +344,7 @@ donor factors.
 
 ```{python}
 def fit_interactive_fixed_effects(draw, *, rank):
-    outcome, _ = draw.as_arrays(copy=True)
+    outcome, _ = draw.to_arrays(copy=True)
     donors = draw.control_units
     treated = draw.treated_units
     adoption = int(np.unique(draw.adoption_times[treated]).item())
@@ -393,9 +370,7 @@ def fit_interactive_fixed_effects(draw, *, rank):
         outcome[treated, :adoption].T - time_effects[:adoption, None],
         rcond=None,
     )[0]
-    counterfactual = (
-        time_effects[:, None] + full_design @ treated_coefficients
-    ).T
+    counterfactual = (time_effects[:, None] + full_design @ treated_coefficients).T
     estimated_effect = outcome[treated] - counterfactual
     return {
         "event": pd.DataFrame(
@@ -447,7 +422,6 @@ pd.DataFrame(
 #| label: fig-estimator-applications
 #| fig-cap: "PyFixest and crabbymetrics applied to additive and interactive-factor panels with known treatment effects."
 #| fig-alt: "Two event-study charts compare the true effect path with PyFixest two-way fixed effects, crabbymetrics matrix completion, and crabbymetrics interactive fixed effects."
-
 figure, axes = plt.subplots(1, 2, figsize=(14, 5), constrained_layout=True)
 for axis, (label, result) in zip(
     axes,
@@ -463,12 +437,8 @@ for axis, (label, result) in zip(
         }
     ).query("event_time >= -10")
     pyfixest_event = result["pyfixest"]["event"].query("event_time >= -10")
-    matrix_event = result["matrix_completion"]["event"].query(
-        "event_time >= -10"
-    )
-    ife_event = result["interactive_fixed_effects"]["event"].query(
-        "event_time >= -10"
-    )
+    matrix_event = result["matrix_completion"]["event"].query("event_time >= -10")
+    ife_event = result["interactive_fixed_effects"]["event"].query("event_time >= -10")
 
     axis.plot(
         truth["event_time"],
@@ -530,15 +500,19 @@ PyFixest curve includes sampling uncertainty.
 ## Generate replications
 
 ```{python}
-replications = list(simulator.iter_simulations(3, seed=2026))
+replications = list(simulator.replicates(3, seed=2026))
 print([round(item.true_att, 3) for item in replications])
 ```
 
-Use named component streams when a refactor of one component must not change
-draws from another component:
+Integer seeds already use separate component streams. To set component seeds
+individually, supply `core.RandomStreams`:
 
 ```{python}
-streams = core.SimulationSeeds.from_seed(2026)
+from pypanelsim import core
+
+streams = core.RandomStreams(
+    assignment=1, outcome=2, effect=3, features=4, time_features=5
+)
 stable_panel = simulator.simulate(streams=streams)
 print(stable_panel.shape)
 ```

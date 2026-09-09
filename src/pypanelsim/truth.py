@@ -3,24 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from numpy.typing import NDArray
 
+from ._immutable import FrozenMapping
+
 if TYPE_CHECKING:
     from .data import Panel
 
 
-def _frozen_columns(**columns: Any) -> MappingProxyType[str, NDArray[Any]]:
+def _frozen_columns(**columns: Any) -> FrozenMapping[str, NDArray[Any]]:
     frozen: dict[str, NDArray[Any]] = {}
     for name, values in columns.items():
         array = np.asarray(values)
         array = np.array(array, copy=True)
         array.setflags(write=False)
         frozen[name] = array
-    return MappingProxyType(frozen)
+    return FrozenMapping(frozen)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +49,7 @@ class PanelTruth:
     def cohort_event(
         self,
         event_times: Any | None = None,
-    ) -> MappingProxyType[str, NDArray[Any]]:
+    ) -> FrozenMapping[str, NDArray[Any]]:
         """Return supported cohort-by-event-time truth in long columns."""
 
         cohorts = self._cohorts()
@@ -105,7 +106,7 @@ class PanelTruth:
         event_times: Any | None = None,
         *,
         weighting: str = "cohort_size",
-    ) -> MappingProxyType[str, NDArray[Any]]:
+    ) -> FrozenMapping[str, NDArray[Any]]:
         """Aggregate cohort truth on its supported event-time population.
 
         ``weighting="cohort_size"`` targets treated units at each event time.
@@ -139,7 +140,7 @@ class PanelTruth:
             target_unit_count=np.asarray(target_counts, dtype=np.int64),
         )
 
-    def att_by_cohort(self) -> MappingProxyType[str, NDArray[Any]]:
+    def att_by_cohort(self) -> FrozenMapping[str, NDArray[Any]]:
         """Return the realized ATT and treated-cell count for each cohort."""
 
         cohorts = self._cohorts()

@@ -56,16 +56,18 @@ def test_canonical_seed_reproduces_complete_draw(generator, kwargs) -> None:
 
 
 def test_registry_exposes_all_canonical_designs() -> None:
-    assert designs.available_canonical_designs() == (
-        "classic_factor",
-        "factor_synthetic",
-        "mixed_factor",
-        "synthetic_control",
-        "time_series",
-        "weak_factor",
+    assert set(designs.available()).issuperset(
+        (
+            "classic_factor",
+            "factor_synthetic",
+            "mixed_factor",
+            "synthetic_control",
+            "time_series",
+            "weak_factor",
+        )
     )
-    panel = designs.make_canonical(
-        "classic_factor", overlap=1.0, config=SMALL
+    panel = designs.create(
+        "classic_factor", overlap=1.0, n_control=12, n_treated=4, n_pre=8, n_post=3
     ).simulate(seed=1)
     assert panel.name == "classic_factor"
 

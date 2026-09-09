@@ -4,7 +4,7 @@ import pytest
 from pypanelsim import core, designs
 
 
-@pytest.mark.parametrize("name", designs.available_lepskii_designs())
+@pytest.mark.parametrize("name", designs.variants("lepskii"))
 def test_every_lepskii_design_simulates_and_exposes_supported_truth(name: str) -> None:
     config = designs.LepskiiConfig(n_units=200)
     panel = designs.lepskii(name, config=config).simulate(seed=9)
@@ -26,7 +26,7 @@ def test_lepskii_profiles_reproduce_key_draft_shapes() -> None:
     assert signed[10][-1] < -1.0
 
 
-@pytest.mark.parametrize("name", designs.available_att_dml_designs())
+@pytest.mark.parametrize("name", designs.variants("att_dml"))
 def test_every_att_dml_design_simulates(name: str) -> None:
     if name.startswith("conditional"):
         config = designs.ATTDMConditionalConfig(
@@ -88,7 +88,7 @@ def test_att_dml_baseline_discrepancy_is_an_explicit_switch() -> None:
     )
 
 
-@pytest.mark.parametrize("name", designs.available_anscombe_designs())
+@pytest.mark.parametrize("name", designs.variants("anscombe"))
 def test_every_regression_compression_anscombe_design_simulates(name: str) -> None:
     panel = designs.anscombe(name, config=designs.AnscombeConfig(n_units=80)).simulate(
         seed=12

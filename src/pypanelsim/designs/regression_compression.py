@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
-from types import MappingProxyType
+from functools import partial
 
 import numpy as np
 
+from .._immutable import FrozenMapping
+from .._validation import integer
 from ..assignments import Logit, RandomCohort, RandomStaggered
 from ..core import Dimensions
 from ..effects import CohortEventTime, Constant, EventTime, RandomUnit, RandomWalk
 from ..outcomes import ARMA, LowRankFactors, Sum, TwoWayFixedEffects, UnitTrend
 from ..simulator import Design
 
-_ANSCOMBE_DESIGNS = MappingProxyType(
+_ANSCOMBE_DESIGNS = FrozenMapping(
     {
         "zero": "Zero effect with one adoption cohort",
         "unit": "Zero-mean unit heterogeneity with one cohort",
@@ -22,12 +23,6 @@ _ANSCOMBE_DESIGNS = MappingProxyType(
         "cohort_time": "Zero-mean cohort and event-time heterogeneity",
     }
 )
-
-
-def available_anscombe_designs() -> tuple[str, ...]:
-    """Return the four longitudinal Anscombe design names."""
-
-    return tuple(_ANSCOMBE_DESIGNS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +43,11 @@ class RegressionCompressionConfig:
     error_rho: float = 0.7
 
     def __post_init__(self) -> None:
+        integer("n_units", self.n_units, minimum=None)
+        integer("n_periods", self.n_periods, minimum=None)
+        integer("adoption_period", self.adoption_period, minimum=None)
+        if self.n_treated is not None:
+            integer("n_treated", self.n_treated, minimum=None)
         if self.n_units <= 1 or self.n_periods <= 1:
             raise ValueError("panel dimensions must exceed one")
         if not 0 <= self.adoption_period < self.n_periods:
@@ -96,6 +96,11 @@ class AnscombeConfig:
     unit_trend_scale: float = 0.01
 
     def __post_init__(self) -> None:
+        integer("n_units", self.n_units, minimum=None)
+        integer("n_periods", self.n_periods, minimum=None)
+        integer("first_adoption", self.first_adoption, minimum=None)
+        integer("second_adoption", self.second_adoption, minimum=None)
+        integer("rank", self.rank, minimum=None)
         if self.n_units < 4 or self.n_units % 4:
             raise ValueError("n_units must be a multiple of four")
         if not 0 <= self.first_adoption < self.second_adoption < self.n_periods:
@@ -119,35 +124,38 @@ def _effect_profile(config: RegressionCompressionConfig):
     if name == "random_walk":
         return RandomWalk(maximum)
 
-    def profile(event_time: np.ndarray) -> np.ndarray:
-        event = np.asarray(event_time, dtype=int)
-        if name == "constant":
-            path = np.full(length, maximum)
-        elif name == "linear":
-            path = np.linspace(0.0, maximum, length)
-        elif name == "concave":
-            position = np.arange(1, length + 1)
-            path = maximum * 0.5 * np.log(2.0 * position / length + 1.0)
-        elif name == "positive_then_negative":
-            midpoint = length // 2
-            path = np.concatenate(
-                (
-                    np.linspace(0.0, maximum, midpoint),
-                    np.linspace(maximum, -maximum, length - midpoint),
-                )
-            )
-        elif name == "exponential":
-            path = maximum * (1.0 - np.exp(-np.linspace(0.0, 5.0, length)))
-        else:
-            path = maximum * np.sin(np.linspace(0.0, 2.0 * np.pi, length))
-        return path[np.minimum(event, length - 1)]
-
     bounds = (0.5, 1.5) if config.heterogeneous_effects else None
     return EventTime(
-        profile,
+        partial(_compression_profile, length=length, maximum=maximum, name=name),
         unit_multiplier_bounds=bounds,
         name=f"regression_compression_{name}",
     )
+
+
+def _compression_profile(
+    event_time: np.ndarray, *, length: int, maximum: float, name: str
+) -> np.ndarray:
+    event = np.asarray(event_time, dtype=int)
+    if name == "constant":
+        path = np.full(length, maximum)
+    elif name == "linear":
+        path = np.linspace(0.0, maximum, length)
+    elif name == "concave":
+        position = np.arange(1, length + 1)
+        path = maximum * 0.5 * np.log(2.0 * position / length + 1.0)
+    elif name == "positive_then_negative":
+        midpoint = length // 2
+        path = np.concatenate(
+            (
+                np.linspace(0.0, maximum, midpoint),
+                np.linspace(maximum, -maximum, length - midpoint),
+            )
+        )
+    elif name == "exponential":
+        path = maximum * (1.0 - np.exp(-np.linspace(0.0, 5.0, length)))
+    else:
+        path = maximum * np.sin(np.linspace(0.0, 2.0 * np.pi, length))
+    return path[np.minimum(event, length - 1)]
 
 
 def regression_compression(
@@ -190,12 +198,13 @@ def regression_compression(
     )
 
 
-def _indexed_path(path: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
-    def profile(event_time: np.ndarray) -> np.ndarray:
-        event = np.asarray(event_time, dtype=int)
-        return path[np.minimum(event, path.size - 1)]
+@dataclass(frozen=True)
+class _IndexedPath:
+    path: np.ndarray
 
-    return profile
+    def __call__(self, event_time: np.ndarray) -> np.ndarray:
+        event = np.asarray(event_time, dtype=int)
+        return self.path[np.minimum(event, self.path.size - 1)]
 
 
 def anscombe(
@@ -243,7 +252,7 @@ def anscombe(
             effect = RandomUnit(0.0, 0.25)
         else:
             path = np.linspace(-0.5, 0.5, resolved.n_periods - resolved.first_adoption)
-            effect = EventTime(_indexed_path(path), name="anscombe_time")
+            effect = EventTime(_IndexedPath(path), name="anscombe_time")
     return Design(
         name=f"regression_compression_anscombe_{name}",
         n_units=resolved.dimensions.n_units,

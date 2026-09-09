@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Any
 
 import numpy as np
 
+from ._immutable import FrozenMapping
+from ._validation import integer
 from .core import (
     Draw,
     SimulationContext,
@@ -20,7 +21,7 @@ EffectCallable = Callable[[SimulationContext], Any]
 
 @dataclass(frozen=True, slots=True)
 class LinearRamp:
-    """Apply ``slope * event_time`` after each unit adopts treatment."""
+    """Apply ``slope * (event_time + 1)`` starting at adoption (event time zero)."""
 
     slope: float = 0.2
 
@@ -76,6 +77,7 @@ class CohortEventTime:
     def __post_init__(self) -> None:
         normalized: dict[int, tuple[float, ...]] = {}
         for raw_period, raw_profile in self.profiles.items():
+            integer("profile adoption period", raw_period)
             period = int(raw_period)
             if period < 0:
                 raise ValueError("profile adoption periods must be nonnegative")
@@ -89,7 +91,7 @@ class CohortEventTime:
             normalized[period] = tuple(float(value) for value in profile)
         if not normalized:
             raise ValueError("profiles must contain at least one adoption cohort")
-        object.__setattr__(self, "profiles", MappingProxyType(normalized))
+        object.__setattr__(self, "profiles", FrozenMapping(normalized))
 
     def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         del rng
@@ -126,7 +128,7 @@ class CohortEventTime:
             effect_surface * context.treatment,
             {
                 "kind": "cohort_event_time",
-                "profiles": MappingProxyType(frozen_profiles),
+                "profiles": FrozenMapping(frozen_profiles),
                 "effect_surface": effect_surface,
             },
         )
@@ -156,6 +158,12 @@ class CallableEffect:
         n_units = context.dimensions.n_units
         n_periods = context.dimensions.n_periods
         metadata: dict[str, Any] = {"kind": self.name}
+        if n_units == n_periods and raw_effects.shape == (n_units,):
+            raise ValueError(
+                "A one-dimensional effect is ambiguous when n_units == n_periods. "
+                "Return shape (n_units, 1) for unit effects or (1, n_periods) "
+                "for time effects."
+            )
         if raw_effects.ndim == 0:
             unit_effects = np.full(n_units, float(raw_effects), dtype=float)
             effect_surface = np.repeat(unit_effects[:, None], n_periods, axis=1)
@@ -325,7 +333,11 @@ class RandomWalk:
         if not context.is_absorbing:
             raise ValueError("RandomWalk requires absorbing treatment")
         adoption = context.adoption_times
-        first_adoption = int(adoption[context.ever_treated].min())
+        treated_adoptions = adoption[context.ever_treated]
+        if treated_adoptions.size == 0:
+            surface = np.zeros(context.shape)
+            return Draw(surface, {"kind": "random_walk", "effect_surface": surface})
+        first_adoption = int(treated_adoptions.min())
         max_length = context.dimensions.n_periods - first_adoption
         profile = np.cumsum(rng.normal(scale=self.innovation_scale, size=max_length))
         surface = np.zeros((context.dimensions.n_units, context.dimensions.n_periods))

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .._validation import integer, integers
 from ..core import AssignmentContext, Dimensions, Draw, SimulationContext, UnitFeatures
 from ..simulator import Design
 
@@ -32,8 +33,13 @@ class BakerConfig:
     noise_scale: float = 0.5
 
     def __post_init__(self) -> None:
-        adoption_years = tuple(int(value) for value in self.adoption_years)
-        state_counts = tuple(int(value) for value in self.cohort_state_counts)
+        integer("n_units", self.n_units, minimum=None)
+        integer("start_year", self.start_year, minimum=None)
+        integer("end_year", self.end_year, minimum=None)
+        adoption_years = integers("adoption_years", self.adoption_years, minimum=None)
+        state_counts = integers(
+            "cohort_state_counts", self.cohort_state_counts, minimum=1
+        )
         slopes = tuple(float(value) for value in self.cohort_effect_slopes)
         object.__setattr__(self, "adoption_years", adoption_years)
         object.__setattr__(self, "cohort_state_counts", state_counts)
@@ -112,6 +118,7 @@ class BakerStateFeatures:
     n_states: int
 
     def __post_init__(self) -> None:
+        integer("n_states", self.n_states, minimum=None)
         if self.n_states <= 0:
             raise ValueError("n_states must be positive")
 
@@ -145,8 +152,9 @@ class BakerCohortAssignment:
     start_year: int = 1980
 
     def __post_init__(self) -> None:
-        periods = tuple(int(value) for value in self.adoption_periods)
-        counts = tuple(int(value) for value in self.cohort_state_counts)
+        integer("start_year", self.start_year, minimum=None)
+        periods = integers("adoption_periods", self.adoption_periods)
+        counts = integers("cohort_state_counts", self.cohort_state_counts, minimum=1)
         object.__setattr__(self, "adoption_periods", periods)
         object.__setattr__(self, "cohort_state_counts", counts)
         if len(periods) == 0 or len(periods) != len(counts):
@@ -259,7 +267,7 @@ class BakerDynamicEffect:
     effect_scale: float = 1.0
 
     def __post_init__(self) -> None:
-        periods = tuple(int(value) for value in self.adoption_periods)
+        periods = integers("adoption_periods", self.adoption_periods)
         slopes = tuple(float(value) for value in self.cohort_effect_slopes)
         object.__setattr__(self, "adoption_periods", periods)
         object.__setattr__(self, "cohort_effect_slopes", slopes)

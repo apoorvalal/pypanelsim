@@ -14,21 +14,23 @@ The untreated outcome is a weighted sum of four components:
 
 $$
 Y(0)
-=w_FY_F+w_TY_T+w_SY_S+w_AY_A+\varepsilon,
+=w_FY_F+w_TY_T+w_SY_S+w_AY_A,
 $$
 
 where $Y_F$ is a low-rank factor component, $Y_T$ is a persistent time-series
 component, $Y_S$ has sparse synthetic-control donor structure, and $Y_A$ is an
 additive two-way fixed-effects component.
 
-The weights are explicit configuration fields. They need not sum to one, but a
-sum of one makes their relative scale easier to interpret.
+The weights are explicit configuration fields and are normalized to sum to one.
+Each component includes its own noise; there is no extra noise term after the
+weighted sum.
 
 ```{python}
+from pypanelsim import designs
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pypanelsim import designs
 
 config = designs.GSynthCompositeConfig(
     n_control=160,
@@ -45,7 +47,7 @@ config = designs.GSynthCompositeConfig(
     noise_scale=0.6,
 )
 
-panel = designs.gsynth_composite(config=config, seed=42)
+panel = designs.gsynth_composite(config=config).simulate(seed=42)
 print(panel.shape)
 print(round(panel.true_att, 3))
 ```
@@ -58,8 +60,8 @@ print(outcome_metadata["model"])
 print(outcome_metadata.keys())
 ```
 
-The sum model stores each component's output in metadata, so the experiment can
-check which structures were active.
+The sum model stores each component's model name, weight, and diagnostic
+metadata, so the experiment can check which structures were active.
 
 ## Vary one component at a time
 
@@ -84,10 +86,9 @@ fixed_effect_only = designs.GSynthCompositeConfig(
     fixed_effect_weight=1.0,
 )
 
-factor_panel = designs.gsynth_composite(config=factor_only, seed=17)
-fixed_effect_panel = designs.gsynth_composite(
-    config=fixed_effect_only,
-    seed=17,
+factor_panel = designs.gsynth_composite(config=factor_only).simulate(seed=17)
+fixed_effect_panel = designs.gsynth_composite(config=fixed_effect_only).simulate(
+    seed=17
 )
 
 print(factor_panel.shape, fixed_effect_panel.shape)
@@ -97,7 +98,6 @@ print(factor_panel.shape, fixed_effect_panel.shape)
 #| label: fig-composite-ablation
 #| fig-cap: "Observed outcomes for the full composite benchmark and two single-component ablations."
 #| fig-alt: "Three heatmaps compare the full composite panel with factor-only and two-way-fixed-effects-only ablations."
-
 ablation_panels = (
     ("Full composite", panel),
     ("Factor only", factor_panel),

@@ -4,18 +4,20 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
+from functools import partial
 from typing import Any
 
 import numpy as np
 
+from .._immutable import FrozenMapping
+from .._validation import integer, integers
 from ..assignments import RandomCohort, RandomStaggered
 from ..core import Dimensions, Draw, SimulationContext, resolve_rng
 from ..effects import CohortEventTime
 from ..outcomes import CallableOutcomeModel
 from ..simulator import Design
 
-_TEMPORAL_LABELS = MappingProxyType(
+_TEMPORAL_LABELS = FrozenMapping(
     {
         "constant": "Constant",
         "linear": "Linear",
@@ -27,7 +29,7 @@ _TEMPORAL_LABELS = MappingProxyType(
     }
 )
 
-_COHORT_LABELS = MappingProxyType(
+_COHORT_LABELS = FrozenMapping(
     {
         "homogeneous": "Homogeneous",
         "log_vs_linear_vs_sin": "Log vs linear vs sin",
@@ -38,18 +40,6 @@ _COHORT_LABELS = MappingProxyType(
         "activity_bias": "Activity bias",
     }
 )
-
-
-def available_ftest_temporal_designs() -> tuple[str, ...]:
-    """Return the seven single-cohort effect laws used in the paper."""
-
-    return tuple(_TEMPORAL_LABELS)
-
-
-def available_ftest_cohort_designs() -> tuple[str, ...]:
-    """Return the seven three-cohort effect laws used in the paper."""
-
-    return tuple(_COHORT_LABELS)
 
 
 def _validate_scale(name: str, value: float) -> None:
@@ -83,6 +73,11 @@ class FTestTemporalConfig:
     error_rho: float = 0.7
 
     def __post_init__(self) -> None:
+        integer("n_units", self.n_units, minimum=None)
+        integer("n_periods", self.n_periods, minimum=None)
+        integer("adoption_period", self.adoption_period, minimum=None)
+        if self.n_treated is not None:
+            integer("n_treated", self.n_treated, minimum=None)
         if self.n_units <= 1:
             raise ValueError("n_units must exceed one")
         if self.n_periods <= 1:
@@ -143,7 +138,9 @@ class FTestCohortConfig:
     )
 
     def __post_init__(self) -> None:
-        periods = tuple(int(value) for value in self.adoption_periods)
+        integer("n_units", self.n_units, minimum=None)
+        integer("n_periods", self.n_periods, minimum=None)
+        periods = integers("adoption_periods", self.adoption_periods)
         shares = tuple(float(value) for value in self.cohort_shares)
         periodic = tuple(float(value) for value in self.periodic_time_effects)
         object.__setattr__(self, "adoption_periods", periods)
@@ -294,7 +291,7 @@ def ftest_cohort_profiles(
             logs[1],
             logs[2],
         )
-    return MappingProxyType(
+    return FrozenMapping(
         {
             period: _freeze_profile(profile)
             for period, profile in zip(periods, profiles, strict=True)
@@ -404,7 +401,7 @@ def ftest_temporal(
             adoption_period=resolved.adoption_period,
         ),
         outcome=CallableOutcomeModel(
-            lambda context, rng: _temporal_outcome(context, rng, config=resolved),
+            partial(_temporal_outcome, config=resolved),
             name="ftest_temporal_outcome",
         ),
         effect=CohortEventTime({resolved.adoption_period: profile}),
@@ -429,7 +426,7 @@ def ftest_cohort(
             cohort_sizes=resolved.cohort_sizes,
         ),
         outcome=CallableOutcomeModel(
-            lambda context, rng: _cohort_outcome(context, rng, config=resolved),
+            partial(_cohort_outcome, config=resolved),
             name="ftest_cohort_outcome",
         ),
         effect=CohortEventTime(profiles),

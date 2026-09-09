@@ -4,16 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
 
 import numpy as np
 
+from .._immutable import FrozenMapping
+from .._validation import integer, integers
 from ..assignments import RandomStaggered
 from ..core import Dimensions, Draw, SimulationContext
 from ..effects import CohortEventTime
 from ..simulator import Design
 
-_LABELS = MappingProxyType(
+_LABELS = FrozenMapping(
     {
         "complete_homogeneity": "Complete homogeneity",
         "common_path": "Common path",
@@ -31,12 +32,6 @@ _LABELS = MappingProxyType(
         "no_pool_signed_paths": "No pooling: signed paths",
     }
 )
-
-
-def available_lepskii_designs() -> tuple[str, ...]:
-    """Return all fourteen designs from the many-cohort draft."""
-
-    return tuple(_LABELS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +68,17 @@ class LepskiiConfig:
     )
 
     def __post_init__(self) -> None:
+        integer("n_units", self.n_units, minimum=None)
+        integer("n_periods", self.n_periods, minimum=None)
+        object.__setattr__(
+            self,
+            "adoption_periods",
+            integers("adoption_periods", self.adoption_periods),
+        )
+        object.__setattr__(self, "cohort_shares", tuple(self.cohort_shares))
+        object.__setattr__(
+            self, "periodic_time_effects", tuple(self.periodic_time_effects)
+        )
         if self.n_units <= 1 or self.n_periods <= 1:
             raise ValueError("panel dimensions must exceed one")
         if not self.adoption_periods or len(self.adoption_periods) != len(
@@ -85,8 +91,10 @@ class LepskiiConfig:
             period < 0 or period >= self.n_periods for period in self.adoption_periods
         ):
             raise ValueError("adoption_periods must lie inside the panel")
-        if any(share <= 0.0 for share in self.cohort_shares):
-            raise ValueError("cohort_shares must be positive")
+        if not np.all(np.isfinite(self.cohort_shares)) or any(
+            share <= 0.0 for share in self.cohort_shares
+        ):
+            raise ValueError("cohort_shares must be finite and positive")
         if sum(self.cohort_shares) > 1.0:
             raise ValueError("cohort_shares must sum to at most one")
         for name in ("unit_effect_scale", "time_effect_scale", "noise_scale"):
@@ -311,7 +319,7 @@ def lepskii_profiles(
         profile = np.asarray(builder(resolved.n_periods - period, index), dtype=float)
         profile.setflags(write=False)
         profiles[period] = profile
-    return MappingProxyType(profiles)
+    return FrozenMapping(profiles)
 
 
 @dataclass(frozen=True, slots=True)

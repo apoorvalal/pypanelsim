@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from types import MappingProxyType
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
+from ._immutable import FrozenMapping
 from ._validation import integer
 from .data import FloatMatrix, IntVector
 
@@ -120,18 +120,18 @@ class AssignmentContext:
         object.__setattr__(
             self,
             "feature_metadata",
-            MappingProxyType(dict(self.feature_metadata)),
+            FrozenMapping(dict(self.feature_metadata)),
         )
 
     @property
     def n_units(self) -> int:
-        """Proxy the unit count for legacy assignment components."""
+        """Number of units in this simulation."""
 
         return self.dimensions.n_units
 
     @property
     def n_periods(self) -> int:
-        """Proxy the period count for legacy assignment components."""
+        """Number of periods in this simulation."""
 
         return self.dimensions.n_periods
 
@@ -192,7 +192,7 @@ class SimulationContext:
         object.__setattr__(
             self,
             "feature_metadata",
-            MappingProxyType(dict(self.feature_metadata)),
+            FrozenMapping(dict(self.feature_metadata)),
         )
         object.__setattr__(
             self,
@@ -206,7 +206,7 @@ class SimulationContext:
         object.__setattr__(
             self,
             "time_feature_metadata",
-            MappingProxyType(dict(self.time_feature_metadata)),
+            FrozenMapping(dict(self.time_feature_metadata)),
         )
 
     @property

@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from ._immutable import freeze
 from .assignments import NeverTreated
 from .core import (
     AssignmentContext,
@@ -121,6 +122,8 @@ class Design:
             model = getattr(self, name)
             if model is not None and not callable(getattr(model, "generate", None)):
                 raise TypeError(f"{name} must have a generate(dimensions, rng) method")
+        for name in ("unit_annotations", "time_annotations", "unit_ids", "time_ids"):
+            object.__setattr__(self, name, freeze(getattr(self, name)))
 
     @property
     def dimensions(self) -> Dimensions:

@@ -1,0 +1,168 @@
+---
+title: "Models"
+description: "Features, assignment mechanisms, outcome models, and treatment effects."
+jupyter: python3
+---
+
+```{python}
+from pypanelsim import assignments, effects, features, outcomes, profiles
+
+import inspect
+import textwrap
+
+
+def show(module, names):
+    for name in names:
+        signature = f"{module.__name__}.{name}{inspect.signature(getattr(module, name))}"
+        print(textwrap.fill(signature, width=76, subsequent_indent="    "))
+```
+
+## Features
+
+```{python}
+show(
+    features, ("GaussianUnits", "GaussianTime", "CorrelatedGaussian", "LatentGradient")
+)
+```
+
+`GaussianUnits` draws independent observed and latent unit features.
+`GaussianTime` draws shared time features. `CorrelatedGaussian` draws observed
+features with Toeplitz or supplied covariance; a transform can expand the
+features used in assignment and outcomes while exporting the original columns.
+`LatentGradient` draws one latent feature with a position-dependent mean.
+
+Only observed features become estimator covariates. Models can use latent
+features through `context.unobservables`.
+
+## Assignment
+
+```{python}
+show(
+    assignments,
+    (
+        "NeverTreated",
+        "FixedCohort",
+        "RandomCohort",
+        "FixedAdoption",
+        "RandomStaggered",
+        "Logit",
+        "SparseLogit",
+        "MultinomialLogit",
+    ),
+)
+```
+
+| Model | Treatment rule |
+|---|---|
+| `NeverTreated` | no treatment |
+| `FixedCohort` | last `n_treated` positions, or explicit `treated_units` |
+| `RandomCohort` | sample a fixed cohort without replacement |
+| `FixedAdoption` | explicit map of unit position to first treated period |
+| `RandomStaggered` | randomly partition eligible units into cohorts |
+| `Logit` | selection on observed and latent features |
+| `SparseLogit` | selection on a random sparse feature index |
+| `MultinomialLogit` | selection into adoption cohorts or never treatment |
+
+Adoption periods and unit positions are zero-based. Treatment is absorbing.
+Feature coefficients must match the corresponding observed or latent feature
+count. `eligible_units` restricts the pool for randomized assignments.
+
+## Untreated outcomes
+
+```{python}
+show(
+    outcomes,
+    (
+        "TwoWayFixedEffects",
+        "LowRankFactors",
+        "LinearFeatures",
+        "UnitTrend",
+        "UnitPosition",
+        "PeriodicTime",
+        "ARMA",
+        "RandomARMA",
+        "ClusteredTrend",
+        "LatentSelection",
+        "Sum",
+    ),
+)
+```
+
+| Model | Structure |
+|---|---|
+| `TwoWayFixedEffects` | Gaussian unit effects, time effects, and noise |
+| `LowRankFactors` | unit loadings times time factors, plus optional noise |
+| `LinearFeatures` | feature-dependent levels and linear trends |
+| `UnitTrend` | Gaussian unit-specific slopes |
+| `UnitPosition` | unit levels around a position-dependent mean |
+| `PeriodicTime` | a fixed pattern repeated over time |
+| `ARMA` | specified autoregressive and moving-average errors |
+| `RandomARMA` | unit-specific random ARMA coefficients |
+| `ClusteredTrend` | cluster-specific slopes with within-cluster variation |
+| `LatentSelection` | outcomes linked to latent features |
+
+Models add together, and scalar multiplication sets their weights:
+
+```{python}
+combined = outcomes.TwoWayFixedEffects(noise_scale=0.5) + 0.7 * outcomes.LowRankFactors(
+    rank=2
+)
+print(textwrap.fill(repr(combined), width=76))
+```
+
+`outcomes.Sum(models, weights=None)` also accepts custom models that implement
+`generate(context, rng)`. Noise variances add when multiple components include
+independent noise. Set `noise_scale=0` on components that should supply only
+the systematic signal.
+
+## Treatment effects
+
+```{python}
+show(
+    effects,
+    (
+        "Constant",
+        "LinearRamp",
+        "CohortEventTime",
+        "EventTime",
+        "Gaussian",
+        "RandomUnit",
+        "RandomWalk",
+    ),
+)
+```
+
+| Model | Effect pattern |
+|---|---|
+| `Constant` | one scalar |
+| `LinearRamp` | `slope * (event_time + 1)`, beginning at adoption |
+| `CohortEventTime` | a supplied post-treatment path for each adoption cohort |
+| `EventTime` | a callable profile with optional unit multipliers |
+| `Gaussian` | independent Gaussian cell effects |
+| `RandomUnit` | one Gaussian effect per unit |
+| `RandomWalk` | one common random-walk path over exposure time |
+
+`Design(effect=2.0, ...)` is shorthand for `effects.Constant(2.0)`. A callable
+effect receives the simulation context; the simulator masks its result by
+treatment. Explicit custom effect models must return realized effects that
+are zero outside treated cells.
+
+## Event-time profiles
+
+```{python}
+show(
+    profiles,
+    (
+        "constant_profile",
+        "linear_profile",
+        "concave_profile",
+        "saturating_profile",
+        "hump_profile",
+        "sinusoidal_profile",
+    ),
+)
+```
+
+These functions evaluate deterministic profiles. Combine one with
+`effects.EventTime`, using `functools.partial` to bind profile settings.
+They do not assign treatment or fit an estimator.

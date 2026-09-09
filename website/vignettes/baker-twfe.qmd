@@ -11,8 +11,8 @@ make a two-way fixed-effects coefficient differ from a natural average effect.
 
 ## Data-generating process
 
-The default panel has 1,000 states observed from 1980 through 2015. Fifty
-states enter three treatment cohorts:
+The default panel has 1,000 units nested in 50 states, observed from 1980
+through 2015. All 50 states enter one of three treatment cohorts:
 
 | Adoption year | States | Effect increase per exposed year |
 |---:|---:|---:|
@@ -33,26 +33,26 @@ $$
 $$
 
 ```{python}
+from pypanelsim import designs
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pypanelsim import designs
 
-config = designs.BakerPanelConfig()
-panel = designs.baker(config=config, seed=28101695)
+config = designs.BakerConfig()
+panel = designs.baker(config=config).simulate(seed=28101695)
 
 print(panel.shape)
-print(panel.truth.att_by_cohort())
+print(dict(panel.truth.att_by_cohort()))
 ```
 
-The outcome matrix contains the state and year effects, while the treatment
+The outcome matrix contains the unit and year effects, while the treatment
 matrix shows the three adoption cohorts.
 
 ```{python}
 #| label: fig-baker-panel
 #| fig-cap: "Observed outcomes and staggered treatment in Baker's dynamic-effects design."
 #| fig-alt: "Two heatmaps show observed outcomes and staggered treatment after sorting units by adoption cohort."
-
 order = np.argsort(panel.adoption_times, kind="stable")
 figure, axes = plt.subplots(1, 2, figsize=(13, 5), constrained_layout=True)
 outcome_image = axes[0].matshow(
@@ -69,7 +69,7 @@ treatment_image = axes[1].matshow(
 )
 axes[0].set_title("Observed outcome")
 axes[1].set_title("Treatment")
-axes[0].set_ylabel("states, sorted by adoption")
+axes[0].set_ylabel("units, sorted by adoption")
 for axis in axes:
     axis.set_xlabel("year position")
 figure.colorbar(outcome_image, ax=axes[0], fraction=0.035, pad=0.02)
@@ -115,6 +115,7 @@ def double_demean(values):
         + values.mean()
     )
 
+
 d_tilde = double_demean(panel.treatment)
 y_tilde = double_demean(panel.outcome)
 twfe = float(np.sum(d_tilde * y_tilde) / np.sum(d_tilde**2))
@@ -145,7 +146,6 @@ for cohort in np.unique(cohort_truth["cohort"]):
 #| label: fig-baker-cohort-paths
 #| fig-cap: "True treatment-effect paths by adoption cohort."
 #| fig-alt: "A line chart shows a distinct true event-time treatment-effect path for each adoption cohort."
-
 figure, axis = plt.subplots(figsize=(9, 5), constrained_layout=True)
 for cohort in np.unique(cohort_truth["cohort"]):
     selected = cohort_truth["cohort"] == cohort
@@ -171,8 +171,8 @@ Set `noise_scale=0` to remove sampling noise while keeping the same assignment
 and effect structure:
 
 ```{python}
-noiseless = designs.BakerPanelConfig(n_units=200, noise_scale=0.0)
-noiseless_panel = designs.baker(config=noiseless, seed=42)
+noiseless = designs.BakerConfig(n_units=200, noise_scale=0.0)
+noiseless_panel = designs.baker(config=noiseless).simulate(seed=42)
 
 d_tilde = double_demean(noiseless_panel.treatment)
 y_tilde = double_demean(noiseless_panel.outcome)

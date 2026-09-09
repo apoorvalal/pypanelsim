@@ -8,11 +8,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .._validation import integer
 from ..assignments import FixedCohort
 from ..core import Dimensions, Draw, OutcomeModel, SimulationContext
 from ..data import FloatMatrix
 from ..effects import LinearRamp
-from ..registry import DGPRegistry
 from ..simulator import Design
 
 
@@ -28,6 +28,10 @@ class CanonicalConfig:
     noise_variance: float = 0.36
 
     def __post_init__(self) -> None:
+        integer("n_control", self.n_control, minimum=None)
+        integer("n_treated", self.n_treated, minimum=None)
+        integer("n_pre", self.n_pre, minimum=None)
+        integer("n_post", self.n_post, minimum=None)
         for name in ("n_control", "n_treated", "n_pre", "n_post"):
             if getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be positive")
@@ -643,24 +647,3 @@ def mixed_factor(
         config=resolved,
         outcome=MixedFactorOutcome(overlap, resolved.noise_variance),
     )
-
-
-canonical_registry = DGPRegistry()
-canonical_registry.register("classic_factor", classic_factor)
-canonical_registry.register("factor_synthetic", factor_synthetic)
-canonical_registry.register("mixed_factor", mixed_factor)
-canonical_registry.register("synthetic_control", synthetic_control)
-canonical_registry.register("time_series", time_series)
-canonical_registry.register("weak_factor", weak_factor)
-
-
-def make_canonical(name: str, /, **kwargs: object) -> Design:
-    """Create a canonical simulator by registry name."""
-
-    return canonical_registry.create(name, **kwargs)
-
-
-def available_canonical_designs() -> tuple[str, ...]:
-    """Return the stable names accepted by :func:`make_canonical`."""
-
-    return canonical_registry.names()

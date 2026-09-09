@@ -1,200 +1,156 @@
 # pypanelsim
 
-`pypanelsim` builds synthetic panel data with separate treatment assignment,
-untreated outcomes, treatment effects, and known causal effects. It is an
-estimator-neutral simulation package: use the same generated panel with matrix,
-formula, pandas, Polars, Arrow, R, or custom estimators.
+Generate synthetic panel data with known treatment effects. Choose a research
+design or combine assignment, outcome, and effect models. Fit your own estimator
+to the result and compare its estimates with the effects used to generate it.
 
-Every simulation answers four separate questions:
-
-1. Which features exist?
-2. Who receives treatment, and when?
-3. What would outcomes be without treatment?
-4. How does treatment change those outcomes?
-
-This separation makes simulation assumptions visible and lets you change one
-part of a design without rewriting the others.
-
-## Install
-
-The package requires Python 3.10 or later.
+Python 3.10+; NumPy is the only required dependency.
 
 ```bash
 uv add "pypanelsim @ git+https://github.com/apoorvalal/pypanelsim.git"
 ```
 
-To work on the repository:
-
-```bash
-git clone https://github.com/apoorvalal/pypanelsim.git
-cd pypanelsim
-uv sync --extra docs
-```
-
-## Three modules
-
-The public API has three modules:
-
-- `pypanelsim.core` contains the simulator, data container, random streams, and
-  component protocols.
-- `pypanelsim.primitives` contains reusable feature, assignment, outcome, and
-  effect models.
-- `pypanelsim.designs` contains ready-made design families and direct simulation
-  functions.
-
-Root-level imports also work. The examples keep the module name because it
-shows where each object belongs.
-
-## Simulate a ready-made design
+## Start with a preset
 
 ```python
 from pypanelsim import designs
 
-panel = designs.classic_factor(overlap=1.0, seed=42)
-
-print(panel.shape)
+design = designs.classic_factor(overlap=1.0)
+panel = design.simulate(seed=42)
+print(panel)
 print(panel.true_att)
-print(panel.outcome.shape, panel.treatment.shape)
 ```
 
-A function such as `designs.classic_factor(...)` returns a simulated
-`PanelDataset`. Its matching `designs.classic_factor_design(...)` function
-returns a reusable `PanelSimulator`.
+Every preset returns a reusable `Design`. Every `simulate` call returns a
+`Panel`. Seeds belong to the draw.
+
+## Build a design
 
 ```python
-simulator = designs.classic_factor_design(overlap=1.0)
-panels = list(simulator.iter_simulations(100, seed=42))
-```
+from pypanelsim import Design, assignments, effects, outcomes
 
-## Compose a design from building blocks
-
-This example combines two-way fixed effects and a low-rank factor structure in
-the untreated outcome:
-
-```python
-from pypanelsim import core, primitives
-
-simulator = core.PanelSimulator(
-    name="fixed_effects_plus_factors",
-    dimensions=core.PanelDimensions(n_units=200, n_periods=40),
-    feature_model=primitives.GaussianUnitFeatures(
-        n_observables=2,
-        n_unobservables=1,
+design = Design(
+    n_units=200,
+    n_periods=40,
+    assignment=assignments.RandomCohort(n_treated=80, adoption_period=25),
+    outcome=(
+        outcomes.TwoWayFixedEffects(noise_scale=0.5)
+        + 0.7 * outcomes.LowRankFactors(rank=2)
     ),
-    assignment=primitives.RandomizedSingleCohortAssignment(
-        n_treated=80,
-        adoption_period=25,
-    ),
-    outcome_model=primitives.SumOutcomeModel(
-        models=(
-            primitives.TwoWayFixedEffectsOutcome(
-                unit_effect_scale=1.0,
-                time_effect_scale=0.5,
-                noise_scale=0.2,
-            ),
-            primitives.LowRankFactorOutcome(rank=2, factor_scale=0.7),
-        )
-    ),
-    effect_model=primitives.LinearRampEffect(slope=0.2),
+    effect=effects.LinearRamp(slope=0.2),
 )
+panel = design.simulate(seed=42)
 
-panel = simulator.simulate(seed=42)
+# Change one assumption and reuse the same component seeds.
+constant_effect = design.replace(effect=2.0).simulate(seed=42)
 ```
 
-## Stored data
+`assignments`, `outcomes`, `effects`, and `features` contain the models for each
+part of a simulation. `core` contains the types needed to write custom components.
+Plain outcome functions accept `(context, rng)`; plain effect functions accept
+`context`. A scalar effect is also accepted.
 
-All panel matrices have shape `(n_units, n_periods)`.
+## Use the result
 
-| Field | Meaning |
-|---|---|
-| `outcome` | Observed outcome, $Y_{it}$ |
-| `treatment` | Binary treatment state, $D_{it}$ |
-| `untreated_outcome` | Untreated potential outcome, $Y_{it}(0)$ |
-| `effect_surface` | Cell-level effect if treated, $\tau_{it}$ |
-| `treatment_effect` | Realized effect, $D_{it}\tau_{it}$ |
+```python
+outcome, treatment = panel.to_arrays()
+columns = panel.to_dict()
 
-The container validates
+# Optional: uv add pandas
+frame = panel.to_pandas()
+event_effects = panel.truth.event_study()
+```
+
+Matrices have shape `(n_units, n_periods)` and are read-only. Use
+`to_arrays(copy=True)` for an estimator that changes its inputs. Data-frame
+exports contain observed data by default. Request `include_truth=True` to add
+counterfactual outcomes and known effects. `to_polars()` is also available when
+Polars is installed.
+
+Each panel stores `outcome`, `treatment`, `untreated_outcome`, `effect_surface`,
+and `treatment_effect`, with
 
 $$
 Y_{it} = Y_{it}(0) + D_{it}\tau_{it}.
 $$
 
-It also provides known cohort and event-time effects, unit and time identifiers,
-annotations, covariates, and conversion helpers:
+`panel.summary()` returns a small JSON-compatible dictionary. Printing a panel
+shows its dimensions, treated-unit count, and true ATT.
+
+## Find and configure designs
 
 ```python
-long_columns = panel.as_long_dict(include_annotations=True)
+designs.available()  # all 14 families
+designs.variants("lepskii")  # effect patterns within a family
+designs.describe("classic_factor")  # parameter names, types, and defaults
 
-import pandas as pd
-
-frame = pd.DataFrame(long_columns)
-truth = panel.truth.event_study()
+small = designs.create(
+    "classic_factor",
+    n_control=80,
+    n_treated=20,
+    n_pre=20,
+    n_post=10,
+)
 ```
 
-Pandas and Polars are optional. The NumPy arrays and long dictionary have no
-data-frame dependency.
+Use `create` for flat parameters or machine-generated specifications. Named
+factories also accept typed configuration objects, such as
+`designs.classic_factor(config=designs.CanonicalConfig(n_control=80))`.
 
-## Design families
-
-| Scientific question | Constructors |
+| Family | Purpose |
 |---|---|
-| Canonical panel prediction | `classic_factor`, `weak_factor`, `synthetic_control`, `time_series`, `mixed_factor` |
-| TWFE under dynamic cohort effects | `baker` |
-| Event-study heterogeneity tests | `ftest_temporal`, `ftest_cohort` |
-| Adaptive pooling across cohorts | `lepskii` |
-| Conditional or latent trend adjustment | `att_dml` |
-| Large-panel regression summaries | `regression_compression`, `anscombe` |
-| Composite estimator stress test | `gsynth_composite` |
+| `classic_factor`, `weak_factor`, `mixed_factor` | latent-factor benchmarks |
+| `synthetic_control`, `factor_synthetic`, `time_series` | donor and time-series benchmarks |
+| `baker` | TWFE with cohort-specific dynamic effects |
+| `ftest_temporal`, `ftest_cohort` | event-study heterogeneity |
+| `lepskii` | adaptive pooling across cohorts |
+| `att_dml` | conditional and latent trends |
+| `regression_compression`, `anscombe` | large panels and effect heterogeneity |
+| `gsynth_composite` | a composite stress test |
 
-Use `available_*_designs()` functions in `pypanelsim.designs` to list named
-variants.
-
-The `gsynth_composite` family is a package benchmark assembled from reusable
-components. It is not presented as a reproduction of a published design.
-
-## Reproducible random streams
-
-`simulate(seed=...)` uses one shared NumPy stream. Use named streams when you
-want changes in one component to leave the other component draws unchanged:
-
-```python
-from pypanelsim import core, designs
-
-simulator = designs.lepskii_design("tensor_blocks")
-panel = simulator.simulate(streams=core.SimulationSeeds.from_seed(42))
-```
-
-## Scope
-
-`pypanelsim` provides simulation components, checked output, known effects, and
-export helpers. Estimators, Monte Carlo runners, saved results, and paper builds
-belong in the analysis that uses the package. This keeps estimator dependencies
-out of the simulation code.
-
-## Research sources
-
-Several ready-made families translate public research designs:
-
-- Baker's dynamic-treatment example: [JFE_DID](https://github.com/andrewchbaker/JFE_DID)
-- TWFE heterogeneity tests: [TestingInEventStudies](https://github.com/apoorvalal/TestingInEventStudies) and [the paper](https://arxiv.org/abs/2503.05125)
-- Large-scale longitudinal experiments: [paper](https://arxiv.org/abs/2410.09952) and [code](https://github.com/py-econometrics/panel-at-scale-code)
-- Augmented balancing estimators: [paper](https://apoorvalal.github.io/files/papers/augbal.pdf) and [crabbymetrics](https://github.com/apoorvalal/crabbymetrics)
-
-The documentation states where a family follows a public source, adapts a
-working design, or serves only as a package benchmark.
-
-## Development
+The command line provides the same discovery in JSON:
 
 ```bash
+uv run python -m pypanelsim list
+uv run python -m pypanelsim describe att_dml --variant latent_parallel
+uv run python -m pypanelsim sample classic_factor --seed 42
+```
+
+## Repeat an experiment
+
+```python
+for replication, panel in enumerate(design.replicates(100, seed=42)):
+    outcome, treatment = panel.to_arrays()
+    # Fit an estimator and record a statistic here.
+```
+
+Replications are generated one at a time. Reusing a seed repeats the sequence;
+increasing its length keeps the earlier draws unchanged. Feature, assignment,
+time-feature, outcome, and effect models use separate random streams by default.
+Pass `rng=numpy.random.default_rng(...)` to intentionally share one stream.
+
+Built-in designs and panels support Python multiprocessing. Custom functions
+must be defined at module level to work with Python's standard pickle support.
+
+## Documentation and development
+
+The [documentation](https://apoorvalal.github.io/pypanelsim/) includes executable
+tutorials, figures, and applications with PyFixest and crabbymetrics. Agents can
+start with [llms.txt](https://apoorvalal.github.io/pypanelsim/llms.txt).
+
+```bash
+git clone https://github.com/apoorvalal/pypanelsim.git
+cd pypanelsim
+uv sync --extra docs --extra estimators --extra polars
 uv run pytest
-uv run ruff check src tests
-uv run quarto render website
+uv run ruff check .
+QUARTO_PYTHON="$PWD/.venv/bin/python" uv run quarto render website --execute -M freeze:false --execute-daemon 0
+uv run python scripts/check_docs.py
 uv build
 ```
 
-See the [documentation site](https://apoorvalal.github.io/pypanelsim) for the
-first tutorial, design catalog, research tutorials, and API reference.
+This is a research project. Version 0.2 changes the public API and seeded draws;
+pin a commit for a reproducible study. Estimators and experiment runners belong
+in the analysis that uses the library.
 
-## License
-
-MIT
+MIT license.

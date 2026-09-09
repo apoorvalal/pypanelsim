@@ -1,0 +1,76 @@
+---
+title: "Design discovery"
+description: "List presets, inspect parameters, and build designs from scripts or agents."
+jupyter: python3
+---
+
+## List families and variants
+
+```{python}
+from pypanelsim import designs
+
+print(designs.available())
+print(designs.variants("ftest_temporal"))
+```
+
+`available()` returns all family names. `variants(name)` returns variants within
+a family, or an empty tuple for a family without variants.
+
+## Inspect accepted parameters
+
+```{python}
+import json
+
+print(json.dumps(designs.describe("att_dml", variant="latent_parallel"), indent=2))
+```
+
+The description includes the family, selected variant, parameter types, and
+defaults. Select a variant before inspecting families whose variants take
+different settings. For example, latent ATT-DML designs have a period count,
+while conditional-trend designs always have two periods.
+
+## Build from flat settings
+
+```{python}
+design = designs.create(
+    "classic_factor",
+    n_control=60,
+    n_treated=20,
+    n_pre=20,
+    n_post=10,
+    overlap=1.0,
+)
+print(design.simulate(seed=42))
+```
+
+`create` accepts the parameters returned by `describe`. It rejects unknown
+names and tells you where to find the accepted ones. For a family with variants,
+the first listed variant is the default. Use `variant=...` to select another.
+
+Explicit factories return the same type and accept typed configuration objects:
+
+```{python}
+config = designs.CanonicalConfig(n_control=60, n_treated=20, n_pre=20, n_post=10)
+design = designs.classic_factor(overlap=1.0, config=config)
+print(design)
+```
+
+Keep local experiment collections as ordinary Python dictionaries of designs.
+No registry object is needed.
+
+## Command line
+
+Each command writes JSON to standard output. Invalid input writes a useful
+error to standard error and exits with status 2.
+
+```bash
+uv run python -m pypanelsim list
+uv run python -m pypanelsim describe att_dml --variant latent_parallel
+uv run python -m pypanelsim sample classic_factor --seed 42 --parameters '{"n_control": 60, "n_treated": 20}'
+```
+
+`sample` prints a panel summary; it does not save the arrays. Use the Python
+API and [export methods](../interoperability.qmd) to work with the data.
+
+For automated use, [llms.txt](../llms.txt) gives the main imports, conventions,
+and links to detailed reference pages.

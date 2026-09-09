@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._validation import integer
 from .core import (
     Dimensions,
     TimeFeatures,
@@ -22,6 +23,8 @@ class GaussianUnits:
     n_unobservables: int = 2
 
     def __post_init__(self) -> None:
+        integer("n_observables", self.n_observables, minimum=None)
+        integer("n_unobservables", self.n_unobservables, minimum=None)
         if self.n_observables < 0:
             raise ValueError("n_observables must be nonnegative")
         if self.n_unobservables < 0:
@@ -54,6 +57,7 @@ class GaussianTime:
     n_features: int = 1
 
     def __post_init__(self) -> None:
+        integer("n_features", self.n_features, minimum=None)
         if self.n_features < 0:
             raise ValueError("n_features must be nonnegative")
 
@@ -110,6 +114,7 @@ class CorrelatedGaussian:
     name_prefix: str = "x"
 
     def __post_init__(self) -> None:
+        integer("n_features", self.n_features, minimum=None)
         if self.n_features <= 0:
             raise ValueError("n_features must be positive")
         if not np.isfinite(self.correlation) or abs(self.correlation) >= 1.0:

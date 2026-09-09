@@ -1,162 +1,126 @@
 ---
-title: "Core API"
-description: "Simulation classes, stored data, known effects, and random streams."
+title: "Design and Panel"
+description: "Construct simulations, inspect results, and export data."
 jupyter: python3
 ---
 
+## Design
+
 ```{python}
+from pypanelsim import Design, assignments, core, effects, outcomes
+
 import inspect
+import textwrap
 
-from pypanelsim import core
+print(textwrap.fill(str(inspect.signature(Design)), width=76))
 ```
 
-## `PanelDimensions`
+Only `n_units` and `n_periods` are required. The default is an untreated panel
+with two-way fixed effects and Gaussian noise. Supply assignment and effect
+models to study treatment effects.
 
 ```{python}
-print(inspect.signature(core.PanelDimensions))
+design = Design(
+    n_units=60,
+    n_periods=20,
+    assignment=assignments.RandomCohort(20, 12),
+    outcome=outcomes.TwoWayFixedEffects(noise_scale=0.5),
+    effect=1.5,
+)
+print(design)
 ```
 
-`n_units` and `n_periods` must be positive integers. Every component draw uses
-these dimensions.
+Optional `features` and `time_features` models generate inputs shared by the
+assignment, outcome, and effect models. `name` labels the result. `unit_ids`,
+`time_ids`, and axis annotations add labels to exported data.
 
-## Component draws
-
-| Type | Required values | Other fields |
-|---|---|---|
-| `ComponentDraw` | one `(unit, time)` matrix | metadata |
-| `UnitFeatureDraw` | observed and latent `(unit, feature)` matrices | estimator-visible features, metadata, unit annotations |
-| `TimeFeatureDraw` | one `(time, feature)` matrix | metadata, time annotations |
+### Draw, repeat, change
 
 ```{python}
-for name in ("ComponentDraw", "UnitFeatureDraw", "TimeFeatureDraw"):
-    print(name, inspect.signature(getattr(core, name)))
+panel = design.simulate(seed=42)
+revised = design.replace(effect=effects.LinearRamp(slope=0.2))
+panels = list(revised.replicates(3, seed=42))
+print(panel)
+print([draw.true_att for draw in panels])
 ```
 
-Draw objects are return values for custom components. They are not complete
-panels.
+`simulate` accepts one of `seed`, `rng`, or `streams`. Integer seeds use separate
+component streams. `replicates(n, seed=...)` yields `n` independent draws without
+retaining previous panels. `replace(**changes)` validates and returns a new design.
 
-## Component contexts
+For a nested model setting, use `dataclasses.replace`, then replace that model
+on the design. Resizing a custom design does not automatically move a fixed
+adoption period or change cohort sizes; change those settings together.
 
-`AssignmentContext` contains dimensions, observed features, latent features,
-and feature metadata.
+## Panel
 
-`SimulationContext` adds the treatment matrix and optional time features. It is
-passed to outcome and effect models.
+All five matrices have shape `(n_units, n_periods)` and are read-only.
 
-```{python}
-print(inspect.signature(core.AssignmentContext))
-print(inspect.signature(core.SimulationContext))
-```
-
-## Component protocols
-
-| Protocol | Required method | Output |
-|---|---|---|
-| `UnitFeatureModel` | `generate(dimensions, rng)` | `UnitFeatureDraw` |
-| `AssignmentModel` | `assign(context, rng)` | `ComponentDraw` |
-| `TimeFeatureModel` | `generate(dimensions, rng)` | `TimeFeatureDraw` |
-| `OutcomeModel` | `generate(context, rng)` | `ComponentDraw` for $Y(0)$ |
-| `EffectModel` | `generate(context, rng)` | realized effect plus `effect_surface` metadata |
-
-Protocols use structural typing. A custom class can satisfy one without
-inheritance.
-
-## `PanelSimulator`
-
-```{python}
-print(inspect.signature(core.PanelSimulator))
-print("simulate", inspect.signature(core.PanelSimulator.simulate))
-print("iter_simulations", inspect.signature(core.PanelSimulator.iter_simulations))
-```
-
-Required constructor fields are:
-
-- `name`: a nonempty design identifier;
-- `dimensions`: one `PanelDimensions` value;
-- `assignment`: an `AssignmentModel`;
-- `outcome_model`: an `OutcomeModel`;
-- `effect_model`: an `EffectModel` or compatible callable.
-
-Feature models, custom unit and time identifiers, and axis annotations are
-optional.
-
-`simulate` accepts exactly one of `seed`, `rng`, or `streams`. It returns one
-`PanelDataset`. `iter_simulations` spawns independent seed sequences and yields
-the requested number of draws.
-
-## `SimulationSeeds`
-
-```{python}
-print(inspect.signature(core.SimulationSeeds))
-print(inspect.signature(core.SimulationSeeds.from_seed))
-```
-
-The five streams are `features`, `assignment`, `time_features`, `outcome`, and
-`effect`. `from_seed` derives them from one NumPy `SeedSequence`.
-
-## `resolve_rng`
-
-```{python}
-print(inspect.signature(core.resolve_rng))
-```
-
-This helper accepts a seed or an existing `numpy.random.Generator`, but not
-both. Custom components normally receive an existing generator from the
-simulator and do not call this helper.
-
-## `PanelDataset`
-
-```{python}
-print(inspect.signature(core.PanelDataset))
-```
-
-### Stored matrices
-
-All matrices are read-only and have the same `(unit, time)` shape.
-
-| Field | Required property |
+| Field | Meaning |
 |---|---|
-| `outcome` | equals `untreated_outcome + treatment_effect` |
-| `treatment` | contains only zero and one |
-| `untreated_outcome` | finite untreated potential outcomes |
-| `effect_surface` | complete cell effect if treated |
-| `treatment_effect` | equals `effect_surface * treatment` |
+| `outcome` | observed outcomes |
+| `treatment` | binary treatment |
+| `untreated_outcome` | untreated potential outcomes |
+| `effect_surface` | potential effects supplied by the effect model |
+| `treatment_effect` | realized effects, equal to treatment times potential effects |
 
-### Properties
+`unit_covariates` contains observed covariates, with names in
+`unit_covariate_names`. Latent features and component diagnostics remain in
+`metadata`. Unit and time annotations are stored separately.
 
-| Property | Meaning |
-|---|---|
-| `shape`, `n_units`, `n_periods` | dimensions |
-| `ever_treated` | unit mask |
-| `treated_units`, `control_units` | integer unit positions |
-| `is_absorbing` | treatment never switches off |
-| `adoption_times` | first treatment position; `n_periods` for controls |
-| `true_att` | mean realized effect over treated cells |
-| `truth` | a `PanelTruth` view |
-| `counterfactual_target_mask` | treated cells whose $Y(0)$ is hidden |
-
-### Conversion methods
+### Inspection
 
 ```{python}
-for name in ("as_arrays", "arrays", "as_long_dict"):
-    print(name, inspect.signature(getattr(core.PanelDataset, name)))
+print(panel.summary())
+print(panel.adoption_times[:10])
 ```
 
-`as_arrays()` returns outcome and treatment. `arrays(fields)` returns selected
-matrices. `as_long_dict()` returns columns for data-frame construction. Pass
-`include_effect_surface=True` or `include_annotations=True` only when those
-columns are needed.
+`summary()` is JSON-compatible. `treated_units` and `control_units` return
+integer positions; `ever_treated` returns a unit mask. `adoption_times` uses
+`n_periods` for controls and requires absorbing treatment.
 
-## `PanelTruth`
+### Conversion
 
 ```{python}
-for name in ("cohort_event", "event_study", "att_by_cohort"):
-    print(name, inspect.signature(getattr(core.PanelTruth, name)))
+y, d = panel.to_arrays()
+y0, tau = panel.to_arrays(("untreated_outcome", "effect_surface"))
+columns = panel.to_dict()
+frame = panel.to_pandas()
+print(tuple(columns))
+print(frame.shape)
 ```
 
-- `cohort_event(event_times)` returns supported cohort-by-event-time cells.
-- `event_study(event_times, weighting=...)` aggregates over supported cohorts.
-- `att_by_cohort()` returns a treated-cell ATT for each adoption cohort.
+`to_arrays(fields=("outcome", "treatment"), copy=False)` returns matrices in
+the requested order. Use `copy=True` for writable copies.
 
-The weighting options are `cohort_size` and `equal_cohort`. Unsupported
-cohort-event cells remain explicit and are never silently treated as zeros.
+`to_dict`, `to_pandas`, and `to_polars` export observed data and annotations.
+Set `include_truth=True` to add all three known counterfactual/effect columns.
+Set `include_annotations=False` to omit annotations. Data-frame libraries are
+optional dependencies; missing ones produce an installation command.
+
+### Known effects
+
+```{python}
+print(panel.true_att)
+print(dict(panel.truth.event_study(event_times=range(-2, 5))))
+```
+
+`true_att` averages realized effects over treated cells. It is undefined when
+the panel has no treatment. `truth.event_study()` averages supported cohort
+effects by cohort size; `weighting="equal_cohort"` gives equal cohort weights.
+Its output includes support counts, so changes in the contributing population
+are visible. `truth.cohort_event()` returns cohort-by-event-time cells, and
+`truth.att_by_cohort()` returns one ATT per cohort. Unsupported cells have
+`supported=False` and effect `NaN`; these are not imputed zeros.
+
+## Extension types
+
+```{python}
+for name in ("Dimensions", "Draw", "UnitFeatures", "TimeFeatures", "RandomStreams"):
+    signature = f"{name}{inspect.signature(getattr(core, name))}"
+    print(textwrap.fill(signature, width=76, subsequent_indent="    "))
+```
+
+`AssignmentContext` provides unit features and dimensions. `SimulationContext`
+adds treatment and time features. See [How simulation works](../architecture.md)
+for component method signatures and custom-function examples.

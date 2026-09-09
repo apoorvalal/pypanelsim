@@ -416,17 +416,17 @@ def test_selection_assignments_validate_feature_dimensions() -> None:
 
 
 @pytest.mark.parametrize(
-    "assignment, message",
+    "make_assignment, message",
     [
-        (FixedCohort(n_treated=0), "n_treated"),
-        (FixedCohort(n_treated=1, adoption_period=5), "adoption_period"),
+        (lambda: FixedCohort(n_treated=0), "n_treated"),
+        (lambda: FixedCohort(n_treated=1, adoption_period=5), "adoption_period"),
         (
-            FixedCohort(n_treated=2, adoption_period=2, treated_units=(1, 1)),
+            lambda: FixedCohort(n_treated=2, adoption_period=2, treated_units=(1, 1)),
             "unique",
         ),
-        (FixedAdoption({6: 1}), "invalid treated unit"),
+        (lambda: FixedAdoption({6: 1}), "invalid treated unit"),
     ],
 )
-def test_invalid_assignment_fails(assignment: object, message: str) -> None:
+def test_invalid_assignment_fails(make_assignment, message: str) -> None:
     with pytest.raises(ValueError, match=message):
-        assignment.assign(Dimensions(5, 5), np.random.default_rng(1))
+        make_assignment().assign(Dimensions(5, 5), np.random.default_rng(1))

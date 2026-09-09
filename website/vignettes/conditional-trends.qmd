@@ -13,12 +13,13 @@ Treatment Effect on the Treated in Cross-Sectional and Panel
 Designs](https://apoorvalal.github.io/files/papers/augbal.pdf).
 
 ```{python}
+from pypanelsim import designs
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pypanelsim import designs
 
-print(designs.available_att_dml_designs())
+print(designs.variants("att_dml"))
 ```
 
 ## Design map
@@ -48,15 +49,11 @@ conditional_config = designs.ATTDMConditionalConfig(
 )
 
 linear = designs.att_dml(
-    "conditional_parallel_trends",
-    config=conditional_config,
-    seed=42,
-)
+    "conditional_parallel_trends", config=conditional_config
+).simulate(seed=42)
 nonlinear = designs.att_dml(
-    "conditional_parallel_trends_nonlinear",
-    config=conditional_config,
-    seed=42,
-)
+    "conditional_parallel_trends_nonlinear", config=conditional_config
+).simulate(seed=42)
 
 print(linear.shape, nonlinear.shape)
 print(linear.unit_covariate_names[:5])
@@ -79,6 +76,7 @@ def change_gap(panel):
     treated = panel.ever_treated
     return float(changes[treated].mean() - changes[~treated].mean())
 
+
 print("linear raw change gap:", round(change_gap(linear), 3))
 print("nonlinear raw change gap:", round(change_gap(nonlinear), 3))
 ```
@@ -90,7 +88,6 @@ The nonlinear design changes the conditional shape, not only the mean gap.
 #| label: fig-conditional-trends
 #| fig-cap: "Observed feature-outcome-change relationships under linear and nonlinear conditional trends."
 #| fig-alt: "Two scatter plots compare a linear feature-outcome-change relationship with a nonlinear relationship."
-
 figure, axes = plt.subplots(1, 2, figsize=(12, 5), constrained_layout=True)
 for axis, (label, draw) in zip(
     axes,
@@ -136,8 +133,8 @@ latent_config = designs.ATTDMLatentConfig(
     treatment_effect=1.0,
 )
 
-stable = designs.att_dml("latent_parallel", config=latent_config, seed=7)
-unstable = designs.att_dml("latent_nonparallel", config=latent_config, seed=7)
+stable = designs.att_dml("latent_parallel", config=latent_config).simulate(seed=7)
+unstable = designs.att_dml("latent_nonparallel", config=latent_config).simulate(seed=7)
 
 print(stable.shape, unstable.shape)
 print(stable.metadata["outcome"]["model"])
@@ -162,11 +159,7 @@ clustered_config = designs.ATTDMClusteredConfig(
     assignment_pattern="simultaneous",
 )
 
-clustered = designs.att_dml(
-    "clustered_arma",
-    config=clustered_config,
-    seed=21,
-)
+clustered = designs.att_dml("clustered_arma", config=clustered_config).simulate(seed=21)
 
 print(clustered.shape)
 print(clustered.unit_annotations.keys())

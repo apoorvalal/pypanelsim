@@ -1,148 +1,120 @@
 ---
-title: "Design API"
-description: "Ready-made benchmark and research designs."
+title: "Preset settings"
+description: "Configuration classes and scientific parameters for each design family."
 jupyter: python3
 ---
 
-```{python}
-import inspect
+Every named factory returns a reusable `Design`. It accepts an optional
+configuration object. To set the same fields as flat keywords, use
+`designs.create(family, **parameters)`.
 
+```{python}
 from pypanelsim import designs
+
+import inspect
+import textwrap
+
 
 def show(names):
     for name in names:
-        value = getattr(designs, name)
-        print(f"{name}{inspect.signature(value)}")
+        signature = f"{name}{inspect.signature(getattr(designs, name))}"
+        print(textwrap.fill(signature, width=76, subsequent_indent="    "))
 ```
 
 ## Canonical benchmarks
 
 ```{python}
-show((
-    "CanonicalPanelConfig",
-    "classic_factor_design",
-    "weak_factor_design",
-    "synthetic_control_design",
-    "factor_synthetic_design",
-    "time_series_design",
-    "mixed_factor_design",
-    "make_canonical",
-    "available_canonical_designs",
-))
+show(
+    (
+        "CanonicalConfig",
+        "classic_factor",
+        "weak_factor",
+        "synthetic_control",
+        "factor_synthetic",
+        "time_series",
+        "mixed_factor",
+    )
+)
 ```
 
-Direct-draw functions have the same base name without `_design`:
-`classic_factor`, `weak_factor`, `synthetic_control`, `factor_synthetic`,
-`time_series`, and `mixed_factor`.
+The shared configuration sets control and treated counts, pre and post periods,
+effect slope, and noise variance. Factories add loading overlap, active donor
+share, or autoregressive settings. `mixed_factor` requires an even total unit
+count and fewer treated units than half the panel.
 
-`CanonicalPanelConfig` controls control and treated unit counts, pre and post
-periods, the linear-effect slope, and noise variance. Family-specific arguments
-control loading overlap, active donor share, or autoregressive persistence.
-
-## Baker design
+## Baker dynamic effects
 
 ```{python}
-show(("BakerPanelConfig", "baker_design", "baker"))
+show(("BakerConfig", "baker"))
 ```
 
-The configuration gives calendar years, adoption years, cohort sizes, dynamic
-effect slopes, and noise scales. `n_units` may exceed the sum of cohort sizes;
-remaining units are never treated.
+The configuration sets calendar years, adoption cohorts, cohort sizes, dynamic
+effect slopes, and noise scales. Cohorts are assigned at the state level.
+See the [Baker tutorial](../vignettes/baker-twfe.qmd) for the public source and
+TWFE comparison. The [getting-started application](../getting-started.qmd)
+uses PyFixest.
 
-## F-test designs
+## Event-study heterogeneity
 
 ```{python}
-show((
-    "FTestTemporalConfig",
-    "FTestCohortConfig",
-    "ftest_temporal_profile",
-    "ftest_cohort_profiles",
-    "ftest_temporal_design",
-    "ftest_cohort_design",
-    "ftest_temporal",
-    "ftest_cohort",
-    "available_ftest_temporal_designs",
-    "available_ftest_cohort_designs",
-))
+show(("FTestTemporalConfig", "FTestCohortConfig", "ftest_temporal", "ftest_cohort"))
 ```
 
-The temporal configuration controls one cohort and one effect path. The cohort
-configuration controls three adoption periods, their unit shares, correlated
-error scales, and periodic time effects.
+The temporal design has one treated cohort; the cohort design has three.
+`ftest_temporal_profile` and `ftest_cohort_profiles` expose the effect paths.
+`profile_seed` fixes a random effect path before simulation; it is separate
+from the seed used to draw panels.
 
-## Adaptive pooling designs
+## Adaptive pooling
 
 ```{python}
-show((
-    "LepskiiPanelConfig",
-    "lepskii_profiles",
-    "lepskii_design",
-    "lepskii",
-    "available_lepskii_designs",
-))
+show(("LepskiiConfig", "lepskii", "lepskii_profiles"))
 ```
 
-The configuration controls nine default adoption cohorts, cohort shares,
-fixed-effect scales, two-way error correlation, and periodic time terms. The
-named variant controls only the cohort-event effect pattern.
+The configuration sets adoption periods, cohort shares, fixed effects, error
+correlation, and periodic terms. The variant selects the cohort-event pattern.
+Use `designs.variants("lepskii")` to see the available patterns.
 
-## Conditional and latent trend designs
+## Conditional and latent trends
 
 ```{python}
-show((
-    "ATTDMConditionalConfig",
-    "ATTDMLatentConfig",
-    "ATTDMClusteredConfig",
-    "att_dml_design",
-    "att_dml",
-    "available_att_dml_designs",
-))
+show(("ATTDMConditionalConfig", "ATTDMLatentConfig", "ATTDMClusteredConfig", "att_dml"))
 ```
 
-The design name determines which configuration type is valid:
-
-| Names | Configuration |
+| Variant | Configuration |
 |---|---|
 | `conditional_parallel_trends`, `conditional_parallel_trends_nonlinear` | `ATTDMConditionalConfig` |
 | `latent_parallel`, `latent_nonparallel` | `ATTDMLatentConfig` |
 | `clustered_arma` | `ATTDMClusteredConfig` |
 
-Passing a configuration from the wrong row raises a type error.
+`designs.describe("att_dml", variant=...)` returns the matching settings.
+The conditional design's `nonlinear` flag is selected by the variant name.
 
-## Regression-compression designs
+## Large panels
 
 ```{python}
-show((
-    "RegressionCompressionConfig",
-    "regression_compression_design",
-    "regression_compression",
-    "AnscombePanelConfig",
-    "anscombe_design",
-    "anscombe",
-    "available_anscombe_designs",
-))
+show(
+    (
+        "RegressionCompressionConfig",
+        "regression_compression",
+        "AnscombeConfig",
+        "anscombe",
+    )
+)
 ```
 
-`RegressionCompressionConfig` controls sample size, adoption, effect profile,
-heterogeneity, fixed-effect and trend scales, and AR(1) error. The Anscombe
-family places heterogeneity at zero, unit, time, or cohort-time level.
+The compression design controls sample size, treatment, effect profiles,
+unit trends, and AR(1) errors. Anscombe variants place effect heterogeneity at
+unit, time, or cohort-time level while preserving the target average.
 
 ## Composite benchmark
 
 ```{python}
-show((
-    "GSynthCompositeConfig",
-    "gsynth_composite_design",
-    "gsynth_composite",
-))
+show(("GSynthCompositeConfig", "gsynth_composite"))
 ```
 
-The four component weights correspond to factor, time-series, sparse-synthetic,
-and two-way fixed-effects outcome components. This family is a package stress
-test, not a paper reproduction.
+Weights combine factor, time-series, sparse-donor, and two-way fixed-effect
+outcomes. This is a package stress test; it is not a reproduction of a paper.
 
-## Seed inputs
-
-All direct-draw functions accept `seed` or `rng`. Research-family direct draws
-also accept named `streams` where shown in their signature. The simulator
-constructor always permits `SimulationSeeds` through `simulate(streams=...)`.
+See [Research designs](../research-designs.qmd) for the scientific purpose and
+source of each family, and [Discovery](catalog.qmd) for machine-readable settings.

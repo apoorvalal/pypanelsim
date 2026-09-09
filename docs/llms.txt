@@ -1,0 +1,64 @@
+# pypanelsim 0.2
+
+Synthetic panel data for causal inference and estimator comparisons. Python 3.10+.
+NumPy is required. Pandas, Polars, plotting, and estimator libraries are optional.
+
+## Start here
+
+from pypanelsim import Design, Panel, assignments, designs, effects, features, outcomes
+design = designs.classic_factor(overlap=1.0)
+panel = design.simulate(seed=42)
+print(panel.summary())
+frame = panel.to_pandas()  # requires pandas
+y, d = panel.to_arrays()
+
+Every preset returns Design. simulate returns Panel. Seeds go on simulate,
+not on preset factories. design.replicates(n, seed=...) yields independent draws.
+design.replace(effect=2.0) returns a new design. Outcome models support + and
+scalar multiplication. Custom Design takes n_units and n_periods directly.
+
+## Discovery without guessing
+
+designs.available() lists every family.
+designs.variants("lepskii") lists its variants.
+designs.describe("att_dml", variant="latent_parallel") returns JSON-compatible
+parameter names, types, and defaults.
+designs.create("classic_factor", n_control=80, n_treated=20) accepts flat settings.
+Named factories alternatively accept a typed config, e.g. designs.CanonicalConfig.
+
+python -m pypanelsim list
+python -m pypanelsim describe att_dml --variant latent_parallel
+python -m pypanelsim sample classic_factor --seed 42
+
+## Conventions
+
+Matrices use (unit, period) order. Positions and adoption periods are zero-based.
+Never-treated adoption_times equals n_periods. IDs are labels, not positions.
+outcome = untreated_outcome + treatment_effect.
+treatment_effect = treatment * effect_surface.
+to_arrays(copy=True) supplies writable copies to mutating estimators.
+to_dict(), to_pandas(), and to_polars() export observed data and annotations.
+include_truth=True adds untreated_outcome, treatment_effect, and effect_surface.
+true_att averages treated cells; it raises for no treatment. summary() uses None.
+truth.event_study() and truth.cohort_event() include support counts/flags.
+Unsupported cohort-event cells contain NaN, not a zero effect.
+
+simulate(seed=...) uses independent feature, assignment, time-feature, outcome,
+and effect streams. rng=... opts into a shared NumPy generator. Do not supply
+seed, rng, and streams together. Replications do not mutate a caller's SeedSequence.
+Built-in designs and panels support pickle and multiprocessing. Define custom
+functions at module level when using standard multiprocessing.
+
+## Reference
+
+- https://apoorvalal.github.io/pypanelsim/getting-started.html : executable examples, figures, PyFixest and crabbymetrics
+- https://apoorvalal.github.io/pypanelsim/reference/core.html : Design, Panel, summaries, exports
+- https://apoorvalal.github.io/pypanelsim/reference/models.html : assignment, feature, outcome, and effect models
+- https://apoorvalal.github.io/pypanelsim/reference/catalog.html : discovery and CLI
+- https://apoorvalal.github.io/pypanelsim/reference/designs.html : preset configuration classes
+- https://apoorvalal.github.io/pypanelsim/architecture.html : custom component interfaces
+- https://apoorvalal.github.io/pypanelsim/research-designs.html : scientific design sources
+
+Use core only for custom component contexts, return types, and RandomStreams.
+The library contains no estimator implementation or Monte Carlo scheduler.
+Code examples are visible by default. Pin a commit for a reproducible study.

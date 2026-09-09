@@ -6,9 +6,9 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Ready-made benchmark and research designs.">
+<meta name="description" content="Configuration classes and scientific parameters for each design family.">
 
-<title>Design API – pypanelsim</title>
+<title>Preset settings – pypanelsim</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -4829,7 +4829,7 @@ height: auto;
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api.html">API reference</a></li><li class="breadcrumb-item"><a href="../reference/designs.html">Design API</a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api.html">API reference</a></li><li class="breadcrumb-item"><a href="../reference/designs.html">Preset settings</a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -4853,7 +4853,7 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Synthetic panels with visible assumptions</span></a>
+ <span class="menu-text">Synthetic panel data with known effects</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -4976,25 +4976,25 @@ height: auto;
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../reference/core.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Core API</span></a>
+ <span class="menu-text">Design and Panel</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../reference/primitives.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Building-block API</span></a>
+  <a href="../reference/models.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Models</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../reference/designs.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">Design API</span></a>
+ <span class="menu-text">Preset settings</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../reference/registry.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Registry API</span></a>
+  <a href="../reference/catalog.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Design discovery</span></a>
   </div>
 </li>
       </ul>
@@ -5027,27 +5027,26 @@ height: auto;
    
   <ul>
   <li><a href="#canonical-benchmarks" id="toc-canonical-benchmarks" class="nav-link active" data-scroll-target="#canonical-benchmarks"><span class="header-section-number">1</span> Canonical benchmarks</a></li>
-  <li><a href="#baker-design" id="toc-baker-design" class="nav-link" data-scroll-target="#baker-design"><span class="header-section-number">2</span> Baker design</a></li>
-  <li><a href="#f-test-designs" id="toc-f-test-designs" class="nav-link" data-scroll-target="#f-test-designs"><span class="header-section-number">3</span> F-test designs</a></li>
-  <li><a href="#adaptive-pooling-designs" id="toc-adaptive-pooling-designs" class="nav-link" data-scroll-target="#adaptive-pooling-designs"><span class="header-section-number">4</span> Adaptive pooling designs</a></li>
-  <li><a href="#conditional-and-latent-trend-designs" id="toc-conditional-and-latent-trend-designs" class="nav-link" data-scroll-target="#conditional-and-latent-trend-designs"><span class="header-section-number">5</span> Conditional and latent trend designs</a></li>
-  <li><a href="#regression-compression-designs" id="toc-regression-compression-designs" class="nav-link" data-scroll-target="#regression-compression-designs"><span class="header-section-number">6</span> Regression-compression designs</a></li>
+  <li><a href="#baker-dynamic-effects" id="toc-baker-dynamic-effects" class="nav-link" data-scroll-target="#baker-dynamic-effects"><span class="header-section-number">2</span> Baker dynamic effects</a></li>
+  <li><a href="#event-study-heterogeneity" id="toc-event-study-heterogeneity" class="nav-link" data-scroll-target="#event-study-heterogeneity"><span class="header-section-number">3</span> Event-study heterogeneity</a></li>
+  <li><a href="#adaptive-pooling" id="toc-adaptive-pooling" class="nav-link" data-scroll-target="#adaptive-pooling"><span class="header-section-number">4</span> Adaptive pooling</a></li>
+  <li><a href="#conditional-and-latent-trends" id="toc-conditional-and-latent-trends" class="nav-link" data-scroll-target="#conditional-and-latent-trends"><span class="header-section-number">5</span> Conditional and latent trends</a></li>
+  <li><a href="#large-panels" id="toc-large-panels" class="nav-link" data-scroll-target="#large-panels"><span class="header-section-number">6</span> Large panels</a></li>
   <li><a href="#composite-benchmark" id="toc-composite-benchmark" class="nav-link" data-scroll-target="#composite-benchmark"><span class="header-section-number">7</span> Composite benchmark</a></li>
-  <li><a href="#seed-inputs" id="toc-seed-inputs" class="nav-link" data-scroll-target="#seed-inputs"><span class="header-section-number">8</span> Seed inputs</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/apoorvalal/pypanelsim/edit/main/website/reference/designs.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/apoorvalal/pypanelsim/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content column-body" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api.html">API reference</a></li><li class="breadcrumb-item"><a href="../reference/designs.html">Design API</a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api.html">API reference</a></li><li class="breadcrumb-item"><a href="../reference/designs.html">Preset settings</a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title">Design API</h1>
+<h1 class="title">Preset settings</h1>
 </div>
 
 <div>
   <div class="description">
-    Ready-made benchmark and research designs.
+    Configuration classes and scientific parameters for each design family.
   </div>
 </div>
 
@@ -5064,128 +5063,138 @@ height: auto;
 </header>
 
 
-<div id="f7d696c8" class="cell" data-execution_count="1">
-<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> inspect</span>
+<p>Every named factory returns a reusable <code>Design</code>. It accepts an optional configuration object. To set the same fields as flat keywords, use <code>designs.create(family, **parameters)</code>.</p>
+<div id="f3f864e3" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> designs</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pypanelsim <span class="im">import</span> designs</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> show(names):</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name <span class="kw">in</span> names:</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        value <span class="op">=</span> <span class="bu">getattr</span>(designs, name)</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span>name<span class="sc">}{</span>inspect<span class="sc">.</span>signature(value)<span class="sc">}</span><span class="ss">&quot;</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> inspect</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> textwrap</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> show(names):</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name <span class="kw">in</span> names:</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        signature <span class="op">=</span> <span class="ss">f&quot;</span><span class="sc">{</span>name<span class="sc">}{</span>inspect<span class="sc">.</span>signature(<span class="bu">getattr</span>(designs, name))<span class="sc">}</span><span class="ss">&quot;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(textwrap.fill(signature, width<span class="op">=</span><span class="dv">76</span>, subsequent_indent<span class="op">=</span><span class="st">&quot;    &quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <section id="canonical-benchmarks" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="canonical-benchmarks"><span class="header-section-number">1</span> Canonical benchmarks</h2>
-<div id="9a70cc41" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>show((</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;CanonicalPanelConfig&quot;</span>,</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;classic_factor_design&quot;</span>,</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;weak_factor_design&quot;</span>,</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;synthetic_control_design&quot;</span>,</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;factor_synthetic_design&quot;</span>,</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;time_series_design&quot;</span>,</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;mixed_factor_design&quot;</span>,</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;make_canonical&quot;</span>,</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;available_canonical_designs&quot;</span>,</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="3515d341" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>show(</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    (</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;CanonicalConfig&quot;</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;classic_factor&quot;</span>,</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;weak_factor&quot;</span>,</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;synthetic_control&quot;</span>,</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;factor_synthetic&quot;</span>,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;time_series&quot;</span>,</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;mixed_factor&quot;</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>CanonicalPanelConfig(n_control: &#39;int&#39; = 160, n_treated: &#39;int&#39; = 40, n_pre: &#39;int&#39; = 40, n_post: &#39;int&#39; = 10, effect_slope: &#39;float&#39; = 0.2, noise_variance: &#39;float&#39; = 0.36) -&gt; None
-classic_factor_design(*, overlap: &#39;float&#39; = 0.0, config: &#39;CanonicalPanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-weak_factor_design(*, overlap: &#39;float&#39; = 0.0, config: &#39;CanonicalPanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-synthetic_control_design(*, active_share: &#39;float&#39; = 0.1, config: &#39;CanonicalPanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-factor_synthetic_design(*, overlap: &#39;float&#39; = 0.0, config: &#39;CanonicalPanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-time_series_design(*, coefficient: &#39;float&#39; = 0.2, integrated: &#39;bool&#39; = False, config: &#39;CanonicalPanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-mixed_factor_design(*, overlap: &#39;float&#39; = 0.0, config: &#39;CanonicalPanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-make_canonical(name: &#39;str&#39;, /, **kwargs: &#39;object&#39;) -&gt; &#39;PanelSimulator&#39;
-available_canonical_designs() -&gt; &#39;tuple[str, ...]&#39;</code></pre>
+<pre><code>CanonicalConfig(n_control: &#39;int&#39; = 160, n_treated: &#39;int&#39; = 40, n_pre: &#39;int&#39;
+    = 40, n_post: &#39;int&#39; = 10, effect_slope: &#39;float&#39; = 0.2, noise_variance:
+    &#39;float&#39; = 0.36) -&gt; None
+classic_factor(*, overlap: &#39;float&#39; = 0.0, config: &#39;CanonicalConfig | None&#39; =
+    None) -&gt; &#39;Design&#39;
+weak_factor(*, overlap: &#39;float&#39; = 0.0, config: &#39;CanonicalConfig | None&#39; =
+    None) -&gt; &#39;Design&#39;
+synthetic_control(*, active_share: &#39;float&#39; = 0.1, config: &#39;CanonicalConfig |
+    None&#39; = None) -&gt; &#39;Design&#39;
+factor_synthetic(*, overlap: &#39;float&#39; = 0.0, config: &#39;CanonicalConfig | None&#39;
+    = None) -&gt; &#39;Design&#39;
+time_series(*, coefficient: &#39;float&#39; = 0.2, integrated: &#39;bool&#39; = False,
+    config: &#39;CanonicalConfig | None&#39; = None) -&gt; &#39;Design&#39;
+mixed_factor(*, overlap: &#39;float&#39; = 0.0, config: &#39;CanonicalConfig | None&#39; =
+    None) -&gt; &#39;Design&#39;</code></pre>
 </div>
 </div>
-<p>Direct-draw functions have the same base name without <code>_design</code>: <code>classic_factor</code>, <code>weak_factor</code>, <code>synthetic_control</code>, <code>factor_synthetic</code>, <code>time_series</code>, and <code>mixed_factor</code>.</p>
-<p><code>CanonicalPanelConfig</code> controls control and treated unit counts, pre and post periods, the linear-effect slope, and noise variance. Family-specific arguments control loading overlap, active donor share, or autoregressive persistence.</p>
+<p>The shared configuration sets control and treated counts, pre and post periods, effect slope, and noise variance. Factories add loading overlap, active donor share, or autoregressive settings. <code>mixed_factor</code> requires an even total unit count and fewer treated units than half the panel.</p>
 </section>
-<section id="baker-design" class="level2" data-number="2">
-<h2 data-number="2" class="anchored" data-anchor-id="baker-design"><span class="header-section-number">2</span> Baker design</h2>
-<div id="7a491f66" class="cell" data-execution_count="3">
-<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>show((<span class="st">&quot;BakerPanelConfig&quot;</span>, <span class="st">&quot;baker_design&quot;</span>, <span class="st">&quot;baker&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="baker-dynamic-effects" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="baker-dynamic-effects"><span class="header-section-number">2</span> Baker dynamic effects</h2>
+<div id="b23e202a" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>show((<span class="st">&quot;BakerConfig&quot;</span>, <span class="st">&quot;baker&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>BakerPanelConfig(n_units: &#39;int&#39; = 1000, start_year: &#39;int&#39; = 1980, end_year: &#39;int&#39; = 2015, adoption_years: &#39;tuple[int, ...]&#39; = (1989, 1998, 2007), cohort_state_counts: &#39;tuple[int, ...]&#39; = (17, 18, 15), cohort_effect_slopes: &#39;tuple[float, ...]&#39; = (0.1, 0.05, 0.01), effect_scale: &#39;float&#39; = 1.0, unit_effect_scale: &#39;float&#39; = 1.0, time_effect_scale: &#39;float&#39; = 0.2, noise_scale: &#39;float&#39; = 0.5) -&gt; None
-baker_design(config: &#39;BakerPanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-baker(*, config: &#39;BakerPanelConfig | None&#39; = None, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None) -&gt; &#39;PanelDataset&#39;</code></pre>
+<pre><code>BakerConfig(n_units: &#39;int&#39; = 1000, start_year: &#39;int&#39; = 1980, end_year: &#39;int&#39;
+    = 2015, adoption_years: &#39;tuple[int, ...]&#39; = (1989, 1998, 2007),
+    cohort_state_counts: &#39;tuple[int, ...]&#39; = (17, 18, 15),
+    cohort_effect_slopes: &#39;tuple[float, ...]&#39; = (0.1, 0.05, 0.01),
+    effect_scale: &#39;float&#39; = 1.0, unit_effect_scale: &#39;float&#39; = 1.0,
+    time_effect_scale: &#39;float&#39; = 0.2, noise_scale: &#39;float&#39; = 0.5) -&gt; None
+baker(config: &#39;BakerConfig | None&#39; = None) -&gt; &#39;Design&#39;</code></pre>
 </div>
 </div>
-<p>The configuration gives calendar years, adoption years, cohort sizes, dynamic effect slopes, and noise scales. <code>n_units</code> may exceed the sum of cohort sizes; remaining units are never treated.</p>
+<p>The configuration sets calendar years, adoption cohorts, cohort sizes, dynamic effect slopes, and noise scales. Cohorts are assigned at the state level. See the <a href="../vignettes/baker-twfe.html">Baker tutorial</a> for the public source and TWFE comparison. The <a href="../getting-started.html">getting-started application</a> uses PyFixest.</p>
 </section>
-<section id="f-test-designs" class="level2" data-number="3">
-<h2 data-number="3" class="anchored" data-anchor-id="f-test-designs"><span class="header-section-number">3</span> F-test designs</h2>
-<div id="4b491158" class="cell" data-execution_count="4">
-<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>show((</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;FTestTemporalConfig&quot;</span>,</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;FTestCohortConfig&quot;</span>,</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ftest_temporal_profile&quot;</span>,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ftest_cohort_profiles&quot;</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ftest_temporal_design&quot;</span>,</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ftest_cohort_design&quot;</span>,</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ftest_temporal&quot;</span>,</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ftest_cohort&quot;</span>,</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;available_ftest_temporal_designs&quot;</span>,</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;available_ftest_cohort_designs&quot;</span>,</span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="event-study-heterogeneity" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="event-study-heterogeneity"><span class="header-section-number">3</span> Event-study heterogeneity</h2>
+<div id="e9adc3ee" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>show((<span class="st">&quot;FTestTemporalConfig&quot;</span>, <span class="st">&quot;FTestCohortConfig&quot;</span>, <span class="st">&quot;ftest_temporal&quot;</span>, <span class="st">&quot;ftest_cohort&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>FTestTemporalConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 35, adoption_period: &#39;int&#39; = 15, n_treated: &#39;int | None&#39; = None, max_effect: &#39;float&#39; = 1.0, unit_effect_scale: &#39;float&#39; = 5.0, time_effect_scale: &#39;float&#39; = 2.0, unit_trend_scale: &#39;float&#39; = 0.01, noise_scale: &#39;float&#39; = 2.0, error_rho: &#39;float&#39; = 0.7) -&gt; None
-FTestCohortConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 30, adoption_periods: &#39;tuple[int, int, int]&#39; = (10, 15, 20), cohort_shares: &#39;tuple[float, float, float]&#39; = (0.125, 0.25, 0.125), unit_effect_scale: &#39;float&#39; = 2.0, time_effect_scale: &#39;float&#39; = 1.0, noise_scale: &#39;float&#39; = 1.0, unit_error_rho: &#39;float&#39; = 0.8, time_error_rho: &#39;float&#39; = 0.2, periodic_time_effects: &#39;tuple[float, ...]&#39; = (-0.1, 0.1, 0.0, 0.0, 0.1, 0.5, 0.5)) -&gt; None
-ftest_temporal_profile(name: &#39;str&#39;, *, config: &#39;FTestTemporalConfig | None&#39; = None, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None) -&gt; &#39;np.ndarray&#39;
-ftest_cohort_profiles(name: &#39;str&#39;, *, config: &#39;FTestCohortConfig | None&#39; = None) -&gt; &#39;Mapping[int, np.ndarray]&#39;
-ftest_temporal_design(name: &#39;str&#39;, *, config: &#39;FTestTemporalConfig | None&#39; = None, profile_seed: &#39;int | np.random.SeedSequence | None&#39; = 42) -&gt; &#39;PanelSimulator&#39;
-ftest_cohort_design(name: &#39;str&#39;, *, config: &#39;FTestCohortConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-ftest_temporal(name: &#39;str&#39;, *, config: &#39;FTestTemporalConfig | None&#39; = None, profile_seed: &#39;int | np.random.SeedSequence | None&#39; = 42, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None) -&gt; &#39;PanelDataset&#39;
-ftest_cohort(name: &#39;str&#39;, *, config: &#39;FTestCohortConfig | None&#39; = None, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None) -&gt; &#39;PanelDataset&#39;
-available_ftest_temporal_designs() -&gt; &#39;tuple[str, ...]&#39;
-available_ftest_cohort_designs() -&gt; &#39;tuple[str, ...]&#39;</code></pre>
+<pre><code>FTestTemporalConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 35,
+    adoption_period: &#39;int&#39; = 15, n_treated: &#39;int | None&#39; = None, max_effect:
+    &#39;float&#39; = 1.0, unit_effect_scale: &#39;float&#39; = 5.0, time_effect_scale:
+    &#39;float&#39; = 2.0, unit_trend_scale: &#39;float&#39; = 0.01, noise_scale: &#39;float&#39; =
+    2.0, error_rho: &#39;float&#39; = 0.7) -&gt; None
+FTestCohortConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 30,
+    adoption_periods: &#39;tuple[int, int, int]&#39; = (10, 15, 20), cohort_shares:
+    &#39;tuple[float, float, float]&#39; = (0.125, 0.25, 0.125), unit_effect_scale:
+    &#39;float&#39; = 2.0, time_effect_scale: &#39;float&#39; = 1.0, noise_scale: &#39;float&#39; =
+    1.0, unit_error_rho: &#39;float&#39; = 0.8, time_error_rho: &#39;float&#39; = 0.2,
+    periodic_time_effects: &#39;tuple[float, ...]&#39; = (-0.1, 0.1, 0.0, 0.0, 0.1,
+    0.5, 0.5)) -&gt; None
+ftest_temporal(name: &#39;str&#39;, *, config: &#39;FTestTemporalConfig | None&#39; = None,
+    profile_seed: &#39;int | np.random.SeedSequence | None&#39; = 42) -&gt; &#39;Design&#39;
+ftest_cohort(name: &#39;str&#39;, *, config: &#39;FTestCohortConfig | None&#39; = None) -&gt;
+    &#39;Design&#39;</code></pre>
 </div>
 </div>
-<p>The temporal configuration controls one cohort and one effect path. The cohort configuration controls three adoption periods, their unit shares, correlated error scales, and periodic time effects.</p>
+<p>The temporal design has one treated cohort; the cohort design has three. <code>ftest_temporal_profile</code> and <code>ftest_cohort_profiles</code> expose the effect paths. <code>profile_seed</code> fixes a random effect path before simulation; it is separate from the seed used to draw panels.</p>
 </section>
-<section id="adaptive-pooling-designs" class="level2" data-number="4">
-<h2 data-number="4" class="anchored" data-anchor-id="adaptive-pooling-designs"><span class="header-section-number">4</span> Adaptive pooling designs</h2>
-<div id="094a5c36" class="cell" data-execution_count="5">
-<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>show((</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;LepskiiPanelConfig&quot;</span>,</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;lepskii_profiles&quot;</span>,</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;lepskii_design&quot;</span>,</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;lepskii&quot;</span>,</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;available_lepskii_designs&quot;</span>,</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="adaptive-pooling" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="adaptive-pooling"><span class="header-section-number">4</span> Adaptive pooling</h2>
+<div id="9ca74b3b" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>show((<span class="st">&quot;LepskiiConfig&quot;</span>, <span class="st">&quot;lepskii&quot;</span>, <span class="st">&quot;lepskii_profiles&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>LepskiiPanelConfig(n_units: &#39;int&#39; = 1200, n_periods: &#39;int&#39; = 36, adoption_periods: &#39;tuple[int, ...]&#39; = (8, 10, 12, 14, 16, 18, 20, 22, 24), cohort_shares: &#39;tuple[float, ...]&#39; = (0.05, 0.07, 0.09, 0.12, 0.14, 0.13, 0.1, 0.07, 0.05), unit_effect_scale: &#39;float&#39; = 2.0, time_effect_scale: &#39;float&#39; = 1.0, noise_scale: &#39;float&#39; = 1.0, unit_error_rho: &#39;float&#39; = 0.8, time_error_rho: &#39;float&#39; = 0.2, periodic_time_effects: &#39;tuple[float, ...]&#39; = (-0.1, 0.1, 0.0, 0.0, 0.1, 0.5, 0.5)) -&gt; None
-lepskii_profiles(name: &#39;str&#39;, *, config: &#39;LepskiiPanelConfig | None&#39; = None) -&gt; &#39;Mapping[int, np.ndarray]&#39;
-lepskii_design(name: &#39;str&#39;, *, config: &#39;LepskiiPanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-lepskii(name: &#39;str&#39;, *, config: &#39;LepskiiPanelConfig | None&#39; = None, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None, streams: &#39;SimulationSeeds | None&#39; = None) -&gt; &#39;PanelDataset&#39;
-available_lepskii_designs() -&gt; &#39;tuple[str, ...]&#39;</code></pre>
+<pre><code>LepskiiConfig(n_units: &#39;int&#39; = 1200, n_periods: &#39;int&#39; = 36,
+    adoption_periods: &#39;tuple[int, ...]&#39; = (8, 10, 12, 14, 16, 18, 20, 22,
+    24), cohort_shares: &#39;tuple[float, ...]&#39; = (0.05, 0.07, 0.09, 0.12, 0.14,
+    0.13, 0.1, 0.07, 0.05), unit_effect_scale: &#39;float&#39; = 2.0,
+    time_effect_scale: &#39;float&#39; = 1.0, noise_scale: &#39;float&#39; = 1.0,
+    unit_error_rho: &#39;float&#39; = 0.8, time_error_rho: &#39;float&#39; = 0.2,
+    periodic_time_effects: &#39;tuple[float, ...]&#39; = (-0.1, 0.1, 0.0, 0.0, 0.1,
+    0.5, 0.5)) -&gt; None
+lepskii(name: &#39;str&#39;, *, config: &#39;LepskiiConfig | None&#39; = None) -&gt; &#39;Design&#39;
+lepskii_profiles(name: &#39;str&#39;, *, config: &#39;LepskiiConfig | None&#39; = None) -&gt;
+    &#39;Mapping[int, np.ndarray]&#39;</code></pre>
 </div>
 </div>
-<p>The configuration controls nine default adoption cohorts, cohort shares, fixed-effect scales, two-way error correlation, and periodic time terms. The named variant controls only the cohort-event effect pattern.</p>
+<p>The configuration sets adoption periods, cohort shares, fixed effects, error correlation, and periodic terms. The variant selects the cohort-event pattern. Use <code>designs.variants(&quot;lepskii&quot;)</code> to see the available patterns.</p>
 </section>
-<section id="conditional-and-latent-trend-designs" class="level2" data-number="5">
-<h2 data-number="5" class="anchored" data-anchor-id="conditional-and-latent-trend-designs"><span class="header-section-number">5</span> Conditional and latent trend designs</h2>
-<div id="359512cb" class="cell" data-execution_count="6">
-<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>show((</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ATTDMConditionalConfig&quot;</span>,</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ATTDMLatentConfig&quot;</span>,</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ATTDMClusteredConfig&quot;</span>,</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;att_dml_design&quot;</span>,</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;att_dml&quot;</span>,</span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;available_att_dml_designs&quot;</span>,</span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="conditional-and-latent-trends" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="conditional-and-latent-trends"><span class="header-section-number">5</span> Conditional and latent trends</h2>
+<div id="d8f8ed6e" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>show((<span class="st">&quot;ATTDMConditionalConfig&quot;</span>, <span class="st">&quot;ATTDMLatentConfig&quot;</span>, <span class="st">&quot;ATTDMClusteredConfig&quot;</span>, <span class="st">&quot;att_dml&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>ATTDMConditionalConfig(n_units: &#39;int&#39; = 2000, n_features: &#39;int&#39; = 20, n_active: &#39;int&#39; = 5, treatment_effect: &#39;float&#39; = 3.0, treatment_effect_noise_scale: &#39;float&#39; = 0.3, trend_strength: &#39;float&#39; = 0.0, nonlinear: &#39;bool&#39; = False, treated_baseline_shift: &#39;bool&#39; = False) -&gt; None
-ATTDMLatentConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 7, noise_scale: &#39;float&#39; = 0.1, treatment_effect: &#39;float&#39; = 0.0, unconfounded_assignment: &#39;bool&#39; = False) -&gt; None
-ATTDMClusteredConfig(n_units: &#39;int&#39; = 50, n_periods: &#39;int&#39; = 50, n_treated: &#39;int&#39; = 10, adoption_period: &#39;int&#39; = 34, n_clusters: &#39;int&#39; = 10, assignment_pattern: &#39;str&#39; = &#39;simultaneous&#39;, ar_coefficients: &#39;tuple[float, ...]&#39; = (0.3, -0.1), ma_coefficients: &#39;tuple[float, ...]&#39; = (0.2,), randomize_arma: &#39;bool&#39; = True, max_ar_order: &#39;int&#39; = 2, max_ma_order: &#39;int&#39; = 2, ar_bound: &#39;float&#39; = 0.5, ma_bound: &#39;float&#39; = 0.5, trend_scale: &#39;float&#39; = 0.6, trim_share: &#39;float&#39; = 0.05) -&gt; None
-att_dml_design(name: &#39;str&#39;, *, config: &#39;ATTDMConditionalConfig | ATTDMLatentConfig | ATTDMClusteredConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-att_dml(name: &#39;str&#39;, *, config: &#39;ATTDMConditionalConfig | ATTDMLatentConfig | ATTDMClusteredConfig | None&#39; = None, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None, streams: &#39;SimulationSeeds | None&#39; = None) -&gt; &#39;PanelDataset&#39;
-available_att_dml_designs() -&gt; &#39;tuple[str, ...]&#39;</code></pre>
+<pre><code>ATTDMConditionalConfig(n_units: &#39;int&#39; = 2000, n_features: &#39;int&#39; = 20,
+    n_active: &#39;int&#39; = 5, treatment_effect: &#39;float&#39; = 3.0,
+    treatment_effect_noise_scale: &#39;float&#39; = 0.3, trend_strength: &#39;float&#39; =
+    0.0, nonlinear: &#39;bool&#39; = False, treated_baseline_shift: &#39;bool&#39; = False)
+    -&gt; None
+ATTDMLatentConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 7, noise_scale:
+    &#39;float&#39; = 0.1, treatment_effect: &#39;float&#39; = 0.0, unconfounded_assignment:
+    &#39;bool&#39; = False) -&gt; None
+ATTDMClusteredConfig(n_units: &#39;int&#39; = 50, n_periods: &#39;int&#39; = 50, n_treated:
+    &#39;int&#39; = 10, adoption_period: &#39;int&#39; = 34, n_clusters: &#39;int&#39; = 10,
+    assignment_pattern: &#39;str&#39; = &#39;simultaneous&#39;, ar_coefficients:
+    &#39;tuple[float, ...]&#39; = (0.3, -0.1), ma_coefficients: &#39;tuple[float, ...]&#39;
+    = (0.2,), randomize_arma: &#39;bool&#39; = True, max_ar_order: &#39;int&#39; = 2,
+    max_ma_order: &#39;int&#39; = 2, ar_bound: &#39;float&#39; = 0.5, ma_bound: &#39;float&#39; =
+    0.5, trend_scale: &#39;float&#39; = 0.6, trim_share: &#39;float&#39; = 0.05) -&gt; None
+att_dml(name: &#39;str&#39;, *, config: &#39;ATTDMConditionalConfig | ATTDMLatentConfig
+    | ATTDMClusteredConfig | None&#39; = None) -&gt; &#39;Design&#39;</code></pre>
 </div>
 </div>
-<p>The design name determines which configuration type is valid:</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -5193,7 +5202,7 @@ available_att_dml_designs() -&gt; &#39;tuple[str, ...]&#39;</code></pre>
 </colgroup>
 <thead>
 <tr class="header">
-<th>Names</th>
+<th>Variant</th>
 <th>Configuration</th>
 </tr>
 </thead>
@@ -5212,51 +5221,53 @@ available_att_dml_designs() -&gt; &#39;tuple[str, ...]&#39;</code></pre>
 </tr>
 </tbody>
 </table>
-<p>Passing a configuration from the wrong row raises a type error.</p>
+<p><code>designs.describe(&quot;att_dml&quot;, variant=...)</code> returns the matching settings. The conditional design’s <code>nonlinear</code> flag is selected by the variant name.</p>
 </section>
-<section id="regression-compression-designs" class="level2" data-number="6">
-<h2 data-number="6" class="anchored" data-anchor-id="regression-compression-designs"><span class="header-section-number">6</span> Regression-compression designs</h2>
-<div id="62c120a5" class="cell" data-execution_count="7">
-<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>show((</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;RegressionCompressionConfig&quot;</span>,</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;regression_compression_design&quot;</span>,</span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;regression_compression&quot;</span>,</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;AnscombePanelConfig&quot;</span>,</span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;anscombe_design&quot;</span>,</span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;anscombe&quot;</span>,</span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;available_anscombe_designs&quot;</span>,</span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="large-panels" class="level2" data-number="6">
+<h2 data-number="6" class="anchored" data-anchor-id="large-panels"><span class="header-section-number">6</span> Large panels</h2>
+<div id="91135a8f" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>show(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    (</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;RegressionCompressionConfig&quot;</span>,</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;regression_compression&quot;</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;AnscombeConfig&quot;</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;anscombe&quot;</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>RegressionCompressionConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 35, adoption_period: &#39;int&#39; = 15, n_treated: &#39;int | None&#39; = None, effect_profile: &#39;str&#39; = &#39;concave&#39;, max_effect: &#39;float&#39; = 1.0, heterogeneous_effects: &#39;bool&#39; = False, unit_effect_scale: &#39;float&#39; = 5.0, time_effect_scale: &#39;float&#39; = 2.0, unit_trend_scale: &#39;float&#39; = 0.01, error_scale: &#39;float&#39; = 2.0, error_rho: &#39;float&#39; = 0.7) -&gt; None
-regression_compression_design(*, config: &#39;RegressionCompressionConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-regression_compression(*, config: &#39;RegressionCompressionConfig | None&#39; = None, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None, streams: &#39;SimulationSeeds | None&#39; = None) -&gt; &#39;PanelDataset&#39;
-AnscombePanelConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 20, first_adoption: &#39;int&#39; = 10, second_adoption: &#39;int&#39; = 15, rank: &#39;int&#39; = 3, noise_scale: &#39;float&#39; = 0.1, unit_trend_scale: &#39;float&#39; = 0.01) -&gt; None
-anscombe_design(name: &#39;str&#39;, *, config: &#39;AnscombePanelConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-anscombe(name: &#39;str&#39;, *, config: &#39;AnscombePanelConfig | None&#39; = None, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None, streams: &#39;SimulationSeeds | None&#39; = None) -&gt; &#39;PanelDataset&#39;
-available_anscombe_designs() -&gt; &#39;tuple[str, ...]&#39;</code></pre>
+<pre><code>RegressionCompressionConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 35,
+    adoption_period: &#39;int&#39; = 15, n_treated: &#39;int | None&#39; = None,
+    effect_profile: &#39;str&#39; = &#39;concave&#39;, max_effect: &#39;float&#39; = 1.0,
+    heterogeneous_effects: &#39;bool&#39; = False, unit_effect_scale: &#39;float&#39; = 5.0,
+    time_effect_scale: &#39;float&#39; = 2.0, unit_trend_scale: &#39;float&#39; = 0.01,
+    error_scale: &#39;float&#39; = 2.0, error_rho: &#39;float&#39; = 0.7) -&gt; None
+regression_compression(*, config: &#39;RegressionCompressionConfig | None&#39; =
+    None) -&gt; &#39;Design&#39;
+AnscombeConfig(n_units: &#39;int&#39; = 1000, n_periods: &#39;int&#39; = 20, first_adoption:
+    &#39;int&#39; = 10, second_adoption: &#39;int&#39; = 15, rank: &#39;int&#39; = 3, noise_scale:
+    &#39;float&#39; = 0.1, unit_trend_scale: &#39;float&#39; = 0.01) -&gt; None
+anscombe(name: &#39;str&#39;, *, config: &#39;AnscombeConfig | None&#39; = None) -&gt; &#39;Design&#39;</code></pre>
 </div>
 </div>
-<p><code>RegressionCompressionConfig</code> controls sample size, adoption, effect profile, heterogeneity, fixed-effect and trend scales, and AR(1) error. The Anscombe family places heterogeneity at zero, unit, time, or cohort-time level.</p>
+<p>The compression design controls sample size, treatment, effect profiles, unit trends, and AR(1) errors. Anscombe variants place effect heterogeneity at unit, time, or cohort-time level while preserving the target average.</p>
 </section>
 <section id="composite-benchmark" class="level2" data-number="7">
 <h2 data-number="7" class="anchored" data-anchor-id="composite-benchmark"><span class="header-section-number">7</span> Composite benchmark</h2>
-<div id="f6e72f2d" class="cell" data-execution_count="8">
-<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>show((</span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;GSynthCompositeConfig&quot;</span>,</span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;gsynth_composite_design&quot;</span>,</span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;gsynth_composite&quot;</span>,</span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="50a63810" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>show((<span class="st">&quot;GSynthCompositeConfig&quot;</span>, <span class="st">&quot;gsynth_composite&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>GSynthCompositeConfig(n_control: &#39;int&#39; = 160, n_treated: &#39;int&#39; = 40, n_pre: &#39;int&#39; = 40, n_post: &#39;int&#39; = 10, factor_weight: &#39;float&#39; = 0.25, time_series_weight: &#39;float&#39; = 0.25, synthetic_weight: &#39;float&#39; = 0.25, fixed_effect_weight: &#39;float&#39; = 0.25, factor_rank: &#39;int&#39; = 2, ar_coefficient: &#39;float&#39; = 0.5, effect_slope: &#39;float&#39; = 0.2, noise_scale: &#39;float&#39; = 0.6) -&gt; None
-gsynth_composite_design(*, config: &#39;GSynthCompositeConfig | None&#39; = None) -&gt; &#39;PanelSimulator&#39;
-gsynth_composite(*, config: &#39;GSynthCompositeConfig | None&#39; = None, seed: &#39;int | np.random.SeedSequence | None&#39; = None, rng: &#39;np.random.Generator | None&#39; = None, streams: &#39;SimulationSeeds | None&#39; = None) -&gt; &#39;PanelDataset&#39;</code></pre>
+<pre><code>GSynthCompositeConfig(n_control: &#39;int&#39; = 160, n_treated: &#39;int&#39; = 40, n_pre:
+    &#39;int&#39; = 40, n_post: &#39;int&#39; = 10, factor_weight: &#39;float&#39; = 0.25,
+    time_series_weight: &#39;float&#39; = 0.25, synthetic_weight: &#39;float&#39; = 0.25,
+    fixed_effect_weight: &#39;float&#39; = 0.25, factor_rank: &#39;int&#39; = 2,
+    ar_coefficient: &#39;float&#39; = 0.5, effect_slope: &#39;float&#39; = 0.2, noise_scale:
+    &#39;float&#39; = 0.6) -&gt; None
+gsynth_composite(*, config: &#39;GSynthCompositeConfig | None&#39; = None) -&gt;
+    &#39;Design&#39;</code></pre>
 </div>
 </div>
-<p>The four component weights correspond to factor, time-series, sparse-synthetic, and two-way fixed-effects outcome components. This family is a package stress test, not a paper reproduction.</p>
-</section>
-<section id="seed-inputs" class="level2" data-number="8">
-<h2 data-number="8" class="anchored" data-anchor-id="seed-inputs"><span class="header-section-number">8</span> Seed inputs</h2>
-<p>All direct-draw functions accept <code>seed</code> or <code>rng</code>. Research-family direct draws also accept named <code>streams</code> where shown in their signature. The simulator constructor always permits <code>SimulationSeeds</code> through <code>simulate(streams=...)</code>.</p>
+<p>Weights combine factor, time-series, sparse-donor, and two-way fixed-effect outcomes. This is a package stress test; it is not a reproduction of a paper.</p>
+<p>See <a href="../research-designs.html">Research designs</a> for the scientific purpose and source of each family, and <a href="../reference/catalog.html">Discovery</a> for machine-readable settings.</p>
 
 
 </section>

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Any
 
 import numpy as np
 
+from ._immutable import FrozenMapping
+from ._validation import integer
 from .core import (
     Draw,
     OutcomeModel,
@@ -131,7 +132,7 @@ class Sum(Outcome):
                 )
             values += weight * component
             components.append(
-                MappingProxyType(
+                FrozenMapping(
                     {
                         "model": type(model).__name__,
                         "weight": weight,
@@ -243,6 +244,7 @@ class LowRankFactors(Outcome):
     treated_loading_mean: float | None = None
 
     def __post_init__(self) -> None:
+        integer("rank", self.rank, minimum=None)
         if self.rank <= 0:
             raise ValueError("rank must be positive")
         for name in ("loading_scale", "factor_scale", "noise_scale"):
@@ -401,6 +403,7 @@ class ARMA(Outcome):
     burn_in: int = 100
 
     def __post_init__(self) -> None:
+        integer("burn_in", self.burn_in, minimum=None)
         ar = tuple(float(value) for value in self.ar_coefficients)
         ma = tuple(float(value) for value in self.ma_coefficients)
         if not np.all(np.isfinite(ar)) or not np.all(np.isfinite(ma)):
@@ -452,6 +455,9 @@ class RandomARMA(Outcome):
     burn_in: int = 100
 
     def __post_init__(self) -> None:
+        integer("max_ar_order", self.max_ar_order, minimum=None)
+        integer("max_ma_order", self.max_ma_order, minimum=None)
+        integer("burn_in", self.burn_in, minimum=None)
         if self.max_ar_order <= 0 or self.max_ma_order <= 0:
             raise ValueError("maximum ARMA orders must be positive")
         for name in ("ar_bound", "ma_bound", "innovation_scale"):
@@ -499,6 +505,7 @@ class ClusteredTrend(Outcome):
     center_time: bool = False
 
     def __post_init__(self) -> None:
+        integer("n_clusters", self.n_clusters, minimum=None)
         if self.n_clusters <= 0:
             raise ValueError("n_clusters must be positive")
         _finite_nonnegative("slope_scale", self.slope_scale)

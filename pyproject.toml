@@ -4,12 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pypanelsim"
-version = "0.1.0"
-description = "Composable, estimator-neutral simulation infrastructure for synthetic panel data."
+version = "0.2.0"
+description = "Synthetic panel data with configurable assignment, outcomes, and treatment effects."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "matplotlib>=3.10",
     "numpy>=1.26",
 ]
 classifiers = [
@@ -26,11 +25,18 @@ classifiers = [
 [project.optional-dependencies]
 docs = [
     "jupyter>=1.1.1",
+    "matplotlib>=3.10",
     "pandas>=2.3.3",
 ]
 estimators = [
     "crabbymetrics",
     "pyfixest>=0.50.1",
+]
+pandas = [
+    "pandas>=2.2",
+]
+polars = [
+    "polars>=1.0",
 ]
 
 [project.urls]

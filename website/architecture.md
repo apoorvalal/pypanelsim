@@ -1,114 +1,132 @@
 ---
 title: "How simulation works"
-description: "See the order of simulation steps, stored matrices, random streams, and extension points."
+description: "Simulation order, component interfaces, matrix conventions, and random streams."
 ---
 
-## The simulation sequence
+## From a design to a panel
 
-A `PanelSimulator` evaluates components in this order:
+A `Design` stores dimensions and models. Calling `design.simulate(seed=42)`
+runs these steps:
 
-1. The unit-feature model draws observed and latent features.
-2. The assignment model draws the binary treatment matrix.
-3. The time-feature model draws shared time features, if present.
-4. The outcome model draws untreated outcomes.
-5. The effect model draws potential effects for every cell and realized effects.
-6. The simulator validates and freezes the result.
+1. Draw observed and latent unit features.
+2. Assign treatment using those features.
+3. Draw shared time features, if specified.
+4. Generate untreated outcomes using the features and treatment schedule.
+5. Generate treatment effects and add them to untreated outcomes.
+6. Validate the result and return a `Panel` with read-only arrays.
 
-Each step can use results from earlier steps. For example, an outcome model can
-use both unit features and treatment timing, which permits selection on
-untreated trends. The model definition makes that dependence explicit.
+Allowing outcomes to depend on treatment status lets a design represent
+selection on untreated trends. The model makes that dependence explicit.
 
-## Three modules to remember
-
-Use imports that state what an object does:
+## Where things live
 
 ```python
-from pypanelsim import core, designs, primitives
+from pypanelsim import Design, assignments
 ```
 
-| Module | Contents | Typical use |
+`Design` and `Panel` are the two main objects. The module names identify the
+role of each model: `assignments.RandomCohort`, `outcomes.LowRankFactors`, or
+`effects.Constant`. `designs` contains ready-made research designs.
+
+The `core` module contains contexts, return types, protocols, and random-stream
+tools for custom components. Most users do not need to import it.
+
+## Custom functions
+
+An outcome function receives `(context, rng)` and returns an untreated-outcome
+matrix. The context provides `shape`, `n_units`, `n_periods`, treatment,
+observed and latent unit features, and shared time features.
+
+```python
+import numpy as np
+
+
+def untreated(context, rng):
+    levels = rng.normal(size=(context.n_units, 1))
+    return levels + rng.normal(scale=0.5, size=context.shape)
+
+
+design = Design(
+    n_units=100,
+    n_periods=20,
+    assignment=assignments.RandomCohort(25, 12),
+    outcome=untreated,
+    effect=1.5,
+)
+panel = design.simulate(seed=42)
+```
+
+An effect function receives `context` and returns a scalar, a unit vector,
+a time vector, or a full matrix. When units and periods have the same count,
+use `(n_units, 1)` or `(1, n_periods)` to make the axis explicit. The simulator
+applies the effect only to treated cells.
+
+## Custom classes
+
+Use a class when a model needs its own settings or diagnostic metadata.
+No inheritance is required.
+
+| Role | Method | Return type from `core` |
 |---|---|---|
-| `core` | simulator, results, known effects, random streams | build and inspect simulations |
-| `primitives` | feature, assignment, outcome, and effect models | assemble a design from parts |
-| `designs` | ready-made scientific examples and benchmarks | run a named design |
+| Unit features | `generate(dimensions, rng)` | `UnitFeatures` |
+| Assignment | `assign(context, rng)` | `Draw` containing binary treatment |
+| Time features | `generate(dimensions, rng)` | `TimeFeatures` |
+| Untreated outcomes | `generate(context, rng)` | `Draw` containing $Y(0)$ |
+| Treatment effects | `generate(context, rng)` | `Draw` containing realized effects |
 
-Root-level imports also work. The documentation uses module names because
-`designs.baker(...)` and `primitives.LowRankFactorOutcome(...)` show where each
-object belongs.
+Effect models may put the full potential-effect matrix in
+`draw.metadata["effect_surface"]`. It must agree with realized effects on
+treated cells. If omitted, the realized-effect matrix is used, with zero
+potential effects on untreated cells.
 
-## Write a custom component
+Subclass `outcomes.Outcome` to add `+` and scalar multiplication to a custom
+outcome model. Structural models can also be combined through `outcomes.Sum`.
 
-Each component satisfies a small protocol:
+## Matrix and time conventions
 
-- `UnitFeatureModel.generate(dimensions, rng)` returns a `UnitFeatureDraw`.
-- `AssignmentModel.assign(context, rng)` returns a `ComponentDraw`.
-- `TimeFeatureModel.generate(dimensions, rng)` returns a `TimeFeatureDraw`.
-- `OutcomeModel.generate(context, rng)` returns untreated outcomes.
-- `EffectModel.generate(context, rng)` returns realized effects.
+Matrices have shape `(unit, period)`. Positions are zero-based, including
+adoption periods. `unit_ids` and `time_ids` are labels; changing them does not
+change time positions used by models.
 
-The protocols are structural. A custom dataclass does not need to inherit from
-a package base class. It only needs the correct method and return type.
-
-## Matrix conventions
-
-All panel matrices use `(unit, time)` order. For $N$ units and $T$ periods,
-each matrix has shape $N \times T$.
-
-| Matrix | Definition |
+| Matrix | Meaning |
 |---|---|
 | `outcome` | observed outcome $Y$ |
-| `treatment` | binary assignment $D$ |
+| `treatment` | binary treatment $D$ |
 | `untreated_outcome` | untreated potential outcome $Y(0)$ |
-| `effect_surface` | effect if treated, $\tau$ |
+| `effect_surface` | potential effect $\tau$ as defined by the effect model |
 | `treatment_effect` | realized effect $D \odot \tau$ |
 
-The simulator enforces
+The simulator checks finite values, matrix shapes, binary treatment, and
 
 $$
 Y = Y(0) + D \odot \tau.
 $$
 
-It rejects non-finite values, mismatched shapes, non-binary treatment, a
-realized effect outside treated cells, and a broken causal identity.
+For absorbing treatment, `adoption_times` gives the first treated position.
+Never-treated units use `n_periods`. Cohort summaries reject treatment schedules
+that switch off after adoption. A panel without treatment has no defined ATT;
+its printable summary reports `None`.
 
-## Read-only results
+## Randomness and replication
 
-`PanelDataset` copies its input arrays and marks them read-only. This prevents
-an estimator from changing stored untreated outcomes or effects by accident.
-Metadata and annotations are also frozen.
+`simulate(seed=42)` uses separate streams for unit features, assignment,
+time features, outcomes, and effects. Adding an outcome model therefore does
+not consume random draws from assignment. Reusing a seed reproduces a draw.
 
-The result supplies:
+`replicates(n, seed=42)` yields independent panels one at a time. Reusing its
+seed reproduces the sequence, and increasing `n` retains the same prefix.
+Passing a NumPy `SeedSequence` does not advance the caller's object.
 
-- `as_arrays()` for matrix estimators;
-- `as_long_dict()` for data-frame and formula estimators;
-- `true_att` for the average realized treated-cell effect;
-- `truth.cohort_event()` for supported cohort-by-event-time cells;
-- `truth.event_study()` for event-time aggregates;
-- `truth.att_by_cohort()` for cohort ATT values.
+Use `core.RandomStreams` to set component seeds individually. Pass an explicit
+`rng=numpy.random.default_rng(42)` when you want one shared stream instead.
+Supply only one of `seed`, `rng`, or `streams`.
 
-## Randomness
+## Data ownership and processes
 
-`simulate(seed=42)` uses one shared NumPy generator. This is convenient and
-preserves earlier package behavior.
+A panel owns read-only copies of its arrays and metadata. `to_arrays(copy=True)`
+returns writable copies; `to_pandas()` also returns independent writable data.
+Table exports omit counterfactuals unless `include_truth=True` is requested.
 
-`SimulationSeeds.from_seed(42)` creates separate feature, assignment,
-time-feature, outcome, and effect streams. Use it when adding a new outcome
-component must not change the assignment draw.
-
-```python
-from pypanelsim import core, designs
-
-simulator = designs.baker_design()
-panel = simulator.simulate(streams=core.SimulationSeeds.from_seed(42))
-```
-
-Never set NumPy's process-wide random seed for package simulations.
-
-## What belongs in this package
-
-The package contains reusable simulation code and ready-made designs. Estimator
-implementations, paper builds, experiment schedulers, and saved results stay in
-the analysis project. Tutorials can still call external estimators.
-
-As a result, a design still works when an estimator library changes, and
-different estimators can receive exactly the same read-only panel.
+Built-in designs and panels can be pickled for multiprocessing. Standard Python
+pickling requires custom functions to be defined at module level. In scripts
+that start worker processes, use an `if __name__ == "__main__":` guard.

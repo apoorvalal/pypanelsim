@@ -11,24 +11,24 @@ tool needs a specific data-frame type.
 ```{python}
 from pypanelsim import designs
 
-panel = designs.classic_factor(overlap=0.0, seed=91)
+panel = designs.classic_factor(overlap=0.0).simulate(seed=91)
 ```
 
 ## Matrix estimators
 
-Use `as_arrays()` when an estimator accepts outcome and treatment matrices in
+Use `to_arrays()` when an estimator accepts outcome and treatment matrices in
 `(unit, time)` order.
 
 ```{python}
-outcome, treatment = panel.as_arrays()
+outcome, treatment = panel.to_arrays()
 print(outcome.shape, treatment.shape)
 ```
 
-Use `arrays()` when the estimator also needs untreated outcomes or potential
-effects.
+Pass field names to the same method when you also need untreated outcomes or
+potential effects for evaluation.
 
 ```{python}
-y, d, y0, tau = panel.arrays(
+y, d, y0, tau = panel.to_arrays(
     ("outcome", "treatment", "untreated_outcome", "effect_surface")
 )
 print(y.shape, d.shape, y0.shape, tau.shape)
@@ -41,20 +41,16 @@ The returned arrays are read-only unless `copy=True` is requested.
 ```{python}
 import pandas as pd
 
-frame = pd.DataFrame(
-    panel.as_long_dict(
-        include_effect_surface=True,
-        include_annotations=True,
-    )
-)
+frame = panel.to_pandas()
 
 print(frame.columns.tolist())
 print(frame.shape)
 ```
 
-The core columns are `unit`, `time`, `outcome`, `treatment`,
-`untreated_outcome`, and `treatment_effect`. Unit covariates are repeated over
-time. Annotations such as adoption period and treatment status are optional.
+The observed columns are `unit`, `time`, `outcome`, and `treatment`, plus any
+unit covariates and annotations. Covariates are repeated over time. Set
+`include_annotations=False` to omit annotations. Set `include_truth=True` to
+add `untreated_outcome`, `treatment_effect`, and `effect_surface` for evaluation.
 
 A formula estimator can now refer to ordinary column names. For example, a
 TWFE call in PyFixest can use:
@@ -71,9 +67,7 @@ that uses it.
 ## Polars
 
 ```python
-import polars as pl
-
-frame = pl.DataFrame(panel.as_long_dict(include_annotations=True))
+frame = panel.to_polars()
 ```
 
 ## Arrow and Parquet
@@ -82,7 +76,7 @@ frame = pl.DataFrame(panel.as_long_dict(include_annotations=True))
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-table = pa.table(panel.as_long_dict(include_annotations=True))
+table = pa.table(panel.to_dict(include_annotations=True))
 pq.write_table(table, "simulation.parquet")
 ```
 
@@ -96,7 +90,7 @@ Write one replication in Python:
 ```python
 import pandas as pd
 
-pd.DataFrame(panel.as_long_dict(include_annotations=True)).to_parquet(
+panel.to_pandas().to_parquet(
     "simulation.parquet",
     index=False,
 )
@@ -121,7 +115,7 @@ Keep adapters small and local:
 
 ```python
 def fit_matrix_estimator(panel, estimator):
-    outcome, treatment = panel.as_arrays(copy=True)
+    outcome, treatment = panel.to_arrays(copy=True)
     return estimator.fit(outcome=outcome, treatment=treatment)
 ```
 
@@ -132,11 +126,11 @@ the same panel.
 ## Repeated experiments
 
 ```{python}
-simulator = designs.classic_factor_design(overlap=0.0)
+simulator = designs.classic_factor(overlap=0.0)
 
 records = []
 for replication, draw in enumerate(
-    simulator.iter_simulations(5, seed=91),
+    simulator.replicates(5, seed=91),
     start=1,
 ):
     records.append(
