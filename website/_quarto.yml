@@ -31,6 +31,7 @@ website:
   description: "Synthetic panel data with configurable assignment, outcomes, and treatment effects."
   site-url: "https://apoorvalal.github.io/pypanelsim"
   repo-url: "https://github.com/apoorvalal/pypanelsim"
+  repo-branch: master
   repo-subdir: website
   repo-actions: [edit, issue]
   search: true
