@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from types import MappingProxyType
 from typing import Any
 
@@ -83,8 +83,8 @@ def _freeze_value(value: Any) -> Any:
     return value
 
 
-@dataclass(frozen=True, slots=True)
-class PanelDataset:
+@dataclass(frozen=True, slots=True, repr=False, eq=False)
+class Panel:
     """One simulated panel and its causal decomposition.
 
     All matrices use the estimator-neutral ``(unit, time)`` layout. Treatment
@@ -97,7 +97,7 @@ class PanelDataset:
     treatment: FloatMatrix
     untreated_outcome: FloatMatrix
     treatment_effect: FloatMatrix
-    name: str
+    name: str = "panel"
     unit_ids: NDArray[Any] | None = None
     time_ids: NDArray[Any] | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
@@ -219,6 +219,36 @@ class PanelDataset:
 
         return self.outcome.shape
 
+    def summary(self) -> dict[str, Any]:
+        """Return small, JSON-compatible facts about the simulated panel."""
+
+        treated = int(self.ever_treated.sum())
+        return {
+            "name": self.name,
+            "n_units": self.n_units,
+            "n_periods": self.n_periods,
+            "treated_units": treated,
+            "control_units": self.n_units - treated,
+            "treated_cells": int(self.treatment.sum()),
+            "absorbing": self.is_absorbing,
+            "true_att": self.true_att if treated else None,
+            "covariates": list(self.unit_covariate_names),
+        }
+
+    def __repr__(self) -> str:
+        att = f"{self.true_att:.4g}" if self.ever_treated.any() else "undefined"
+        return (
+            f"Panel(name={self.name!r}, shape={self.shape}, "
+            f"treated_units={int(self.ever_treated.sum())}, true_att={att})"
+        )
+
+    def __reduce__(self):
+        # Revalidate after unpickling so array write protection is restored.
+        return (
+            _restore_panel,
+            ({f.name: getattr(self, f.name) for f in fields(self)},),
+        )
+
     @property
     def n_units(self) -> int:
         """Return the number of panel units."""
@@ -298,20 +328,17 @@ class PanelDataset:
         mask.setflags(write=False)
         return mask
 
-    def as_arrays(self, *, copy: bool = False) -> tuple[FloatMatrix, FloatMatrix]:
-        """Return outcome and treatment matrices for a downstream estimator."""
-
-        if copy:
-            return self.outcome.copy(), self.treatment.copy()
-        return self.outcome, self.treatment
-
-    def arrays(
+    def to_arrays(
         self,
-        fields: Sequence[str],
+        fields: Sequence[str] = ("outcome", "treatment"),
         *,
         copy: bool = False,
     ) -> tuple[FloatMatrix, ...]:
-        """Return selected panel matrices in the requested order."""
+        """Return outcome and treatment, or selected matrices in the given order.
+
+        Arrays are read-only views by default. Use ``copy=True`` for estimators
+        that modify their input.
+        """
 
         allowed = {
             "outcome": self.outcome,
@@ -320,6 +347,8 @@ class PanelDataset:
             "treatment_effect": self.treatment_effect,
             "effect_surface": self.effect_surface,
         }
+        if isinstance(fields, str):
+            raise TypeError("fields must be a sequence of names, such as ('outcome',)")
         unknown = set(fields).difference(allowed)
         if unknown:
             names = ", ".join(sorted(unknown))
@@ -327,24 +356,29 @@ class PanelDataset:
         values = tuple(allowed[field] for field in fields)
         return tuple(value.copy() for value in values) if copy else values
 
-    def as_long_dict(
+    def to_dict(
         self,
         *,
         copy: bool = False,
-        include_effect_surface: bool = False,
-        include_annotations: bool = False,
+        include_truth: bool = False,
+        include_annotations: bool = True,
     ) -> Mapping[str, NDArray[Any]]:
-        """Return flat columns suitable for pandas, Polars, Arrow, or formulas."""
+        """Return one row per unit-period as a dictionary of NumPy columns.
+
+        By default, export observed outcomes, treatment, covariates, and axis
+        annotations. Set ``include_truth=True`` to also export counterfactual
+        outcomes and known effects. Rows are ordered by unit, then period.
+        """
 
         columns: dict[str, NDArray[Any]] = {
             "unit": np.repeat(self.unit_ids, self.n_periods),
             "time": np.tile(self.time_ids, self.n_units),
             "outcome": self.outcome.reshape(-1),
             "treatment": self.treatment.reshape(-1),
-            "untreated_outcome": self.untreated_outcome.reshape(-1),
-            "treatment_effect": self.treatment_effect.reshape(-1),
         }
-        if include_effect_surface:
+        if include_truth:
+            columns["untreated_outcome"] = self.untreated_outcome.reshape(-1)
+            columns["treatment_effect"] = self.treatment_effect.reshape(-1)
             columns["effect_surface"] = self.effect_surface.reshape(-1)
         for index, name in enumerate(self.unit_covariate_names):
             columns[name] = np.repeat(self.unit_covariates[:, index], self.n_periods)
@@ -368,3 +402,51 @@ class PanelDataset:
         for value in columns.values():
             value.setflags(write=False)
         return MappingProxyType(columns)
+
+    def to_pandas(
+        self, *, include_truth: bool = False, include_annotations: bool = True
+    ):
+        """Return a pandas DataFrame with writable columns.
+
+        Install the optional dependency with ``uv add pandas``.
+        """
+
+        try:
+            import pandas as pd
+        except ImportError as error:
+            raise ImportError(
+                "to_pandas requires pandas; install it with `uv add pandas`"
+            ) from error
+        return pd.DataFrame(
+            dict(
+                self.to_dict(
+                    copy=True,
+                    include_truth=include_truth,
+                    include_annotations=include_annotations,
+                )
+            )
+        )
+
+    def to_polars(
+        self, *, include_truth: bool = False, include_annotations: bool = True
+    ):
+        """Return a Polars DataFrame; install with ``uv add polars``."""
+
+        try:
+            import polars as pl
+        except ImportError as error:
+            raise ImportError(
+                "to_polars requires polars; install it with `uv add polars`"
+            ) from error
+        return pl.DataFrame(
+            dict(
+                self.to_dict(
+                    include_truth=include_truth,
+                    include_annotations=include_annotations,
+                )
+            )
+        )
+
+
+def _restore_panel(values: dict[str, Any]) -> Panel:
+    return Panel(**values)

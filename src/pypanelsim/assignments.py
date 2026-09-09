@@ -1,25 +1,468 @@
-"""Additional reusable treatment-assignment mechanisms."""
+"""Assignments for panel simulation."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 
 import numpy as np
 
-from .components import AssignmentContext, ComponentDraw, PanelDimensions
-
-
-def _sigmoid(values: np.ndarray) -> np.ndarray:
-    output = np.empty_like(values, dtype=float)
-    nonnegative = values >= 0.0
-    output[nonnegative] = 1.0 / (1.0 + np.exp(-values[nonnegative]))
-    exponent = np.exp(values[~nonnegative])
-    output[~nonnegative] = exponent / (1.0 + exponent)
-    return output
+from .core import (
+    AssignmentContext,
+    Dimensions,
+    Draw,
+)
 
 
 @dataclass(frozen=True, slots=True)
-class SparseLogitAssignment:
+class NeverTreated:
+    """Leave every cell untreated."""
+
+    def assign(self, context: AssignmentContext, rng: np.random.Generator) -> Draw:
+        del rng
+        return Draw(
+            np.zeros((context.n_units, context.n_periods)),
+            {"kind": "never_treated"},
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class FixedCohort:
+    """Assign one absorbing treatment cohort.
+
+    If ``treated_units`` is omitted, the last ``n_treated`` unit positions are
+    used. Explicit positions permit any unit order without changing the data
+    contract.
+    """
+
+    n_treated: int = 40
+    adoption_period: int = 40
+    treated_units: tuple[int, ...] | None = None
+
+    def assign(self, dimensions: Dimensions, rng: np.random.Generator) -> Draw:
+        del rng
+        if not 0 < self.n_treated <= dimensions.n_units:
+            raise ValueError("n_treated must lie between one and n_units")
+        if not 0 <= self.adoption_period < dimensions.n_periods:
+            raise ValueError("adoption_period must be a valid time position")
+        if self.treated_units is None:
+            units = np.arange(
+                dimensions.n_units - self.n_treated,
+                dimensions.n_units,
+                dtype=np.int64,
+            )
+        else:
+            units = np.asarray(self.treated_units, dtype=np.int64)
+            if units.ndim != 1 or units.size != self.n_treated:
+                raise ValueError("treated_units must contain n_treated positions")
+            if np.unique(units).size != units.size:
+                raise ValueError("treated_units must be unique")
+            if np.any((units < 0) | (units >= dimensions.n_units)):
+                raise ValueError("treated_units contains an invalid unit position")
+        treatment = np.zeros((dimensions.n_units, dimensions.n_periods), dtype=float)
+        treatment[units, self.adoption_period :] = 1.0
+        return Draw(
+            treatment,
+            {
+                "kind": "single_cohort",
+                "treated_units": units,
+                "adoption_period": self.adoption_period,
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class FixedAdoption:
+    """Assign absorbing treatment from a mapping of unit to adoption period."""
+
+    adoption_times: Mapping[int, int]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "adoption_times",
+            MappingProxyType(dict(self.adoption_times)),
+        )
+
+    def assign(self, dimensions: Dimensions, rng: np.random.Generator) -> Draw:
+        del rng
+        treatment = np.zeros((dimensions.n_units, dimensions.n_periods), dtype=float)
+        normalized: dict[int, int] = {}
+        for raw_unit, raw_period in self.adoption_times.items():
+            unit = int(raw_unit)
+            period = int(raw_period)
+            if not 0 <= unit < dimensions.n_units:
+                raise ValueError(f"invalid treated unit position: {unit}")
+            if not 0 <= period < dimensions.n_periods:
+                raise ValueError(f"invalid adoption period for unit {unit}: {period}")
+            treatment[unit, period:] = 1.0
+            normalized[unit] = period
+        return Draw(
+            treatment,
+            {"kind": "staggered_adoption", "adoption_times": normalized},
+        )
+
+
+def _as_assignment_context(
+    value: AssignmentContext | Dimensions,
+) -> AssignmentContext:
+    if isinstance(value, AssignmentContext):
+        return value
+    if isinstance(value, Dimensions):
+        return AssignmentContext(value)
+    raise TypeError("assignment context must contain panel dimensions")
+
+
+def _sigmoid(values: np.ndarray) -> np.ndarray:
+    probabilities = np.empty_like(values, dtype=float)
+    nonnegative = values >= 0.0
+    probabilities[nonnegative] = 1.0 / (1.0 + np.exp(-values[nonnegative]))
+    exponent = np.exp(values[~nonnegative])
+    probabilities[~nonnegative] = exponent / (1.0 + exponent)
+    return probabilities
+
+
+@dataclass(frozen=True, slots=True)
+class RandomCohort:
+    """Randomly assign a fixed-size absorbing cohort without replacement."""
+
+    n_treated: int
+    adoption_period: int
+    eligible_units: Sequence[int] | None = None
+
+    def __post_init__(self) -> None:
+        if self.n_treated <= 0:
+            raise ValueError("n_treated must be positive")
+        if self.adoption_period < 0:
+            raise ValueError("adoption_period must be nonnegative")
+        if self.eligible_units is not None:
+            object.__setattr__(self, "eligible_units", tuple(self.eligible_units))
+
+    def assign(
+        self,
+        context: AssignmentContext | Dimensions,
+        rng: np.random.Generator,
+    ) -> Draw:
+        assignment_context = _as_assignment_context(context)
+        dimensions = assignment_context.dimensions
+        if self.adoption_period >= dimensions.n_periods:
+            raise ValueError("adoption_period must be a valid time position")
+        if self.eligible_units is None:
+            eligible = np.arange(dimensions.n_units, dtype=np.int64)
+        else:
+            eligible = np.asarray(self.eligible_units, dtype=np.int64)
+            if eligible.ndim != 1 or np.unique(eligible).size != eligible.size:
+                raise ValueError("eligible_units must contain unique positions")
+            if np.any((eligible < 0) | (eligible >= dimensions.n_units)):
+                raise ValueError("eligible_units contains an invalid unit position")
+        if self.n_treated > eligible.size:
+            raise ValueError("n_treated cannot exceed the eligible unit count")
+
+        treated = np.sort(
+            rng.choice(eligible, size=self.n_treated, replace=False).astype(np.int64)
+        )
+        treatment = np.zeros((dimensions.n_units, dimensions.n_periods), dtype=float)
+        treatment[treated, self.adoption_period :] = 1.0
+        propensity = np.zeros(dimensions.n_units, dtype=float)
+        propensity[eligible] = self.n_treated / eligible.size
+        return Draw(
+            treatment,
+            {
+                "kind": "randomized_single_cohort",
+                "treated_units": treated,
+                "eligible_units": eligible,
+                "adoption_period": self.adoption_period,
+                "propensity_scores": propensity,
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class RandomStaggered:
+    """Randomly partition eligible units into fixed-size adoption cohorts.
+
+    ``cohort_sizes`` is paired positionally with ``adoption_periods``. Units
+    not sampled into one of those cohorts remain untreated. This is complete
+    randomization over adoption schedules: cohort counts are fixed, while the
+    unit labels attached to those schedules are random.
+    """
+
+    adoption_periods: Sequence[int]
+    cohort_sizes: Sequence[int]
+    eligible_units: Sequence[int] | None = None
+
+    def __post_init__(self) -> None:
+        periods = tuple(int(value) for value in self.adoption_periods)
+        sizes = tuple(int(value) for value in self.cohort_sizes)
+        if not periods:
+            raise ValueError("adoption_periods must contain at least one cohort")
+        if len(periods) != len(sizes):
+            raise ValueError("adoption_periods and cohort_sizes must have equal length")
+        if len(set(periods)) != len(periods):
+            raise ValueError("adoption_periods must be unique")
+        if any(period < 0 for period in periods):
+            raise ValueError("adoption_periods must be nonnegative")
+        if any(size <= 0 for size in sizes):
+            raise ValueError("cohort_sizes must be positive")
+        object.__setattr__(self, "adoption_periods", periods)
+        object.__setattr__(self, "cohort_sizes", sizes)
+        if self.eligible_units is not None:
+            object.__setattr__(self, "eligible_units", tuple(self.eligible_units))
+
+    def assign(
+        self,
+        context: AssignmentContext | Dimensions,
+        rng: np.random.Generator,
+    ) -> Draw:
+        assignment_context = _as_assignment_context(context)
+        dimensions = assignment_context.dimensions
+        periods = np.asarray(self.adoption_periods, dtype=np.int64)
+        sizes = np.asarray(self.cohort_sizes, dtype=np.int64)
+        if np.any(periods >= dimensions.n_periods):
+            raise ValueError("adoption_periods must contain valid time positions")
+
+        if self.eligible_units is None:
+            eligible = np.arange(dimensions.n_units, dtype=np.int64)
+        else:
+            eligible = np.asarray(self.eligible_units, dtype=np.int64)
+            if eligible.ndim != 1 or np.unique(eligible).size != eligible.size:
+                raise ValueError("eligible_units must contain unique positions")
+            if np.any((eligible < 0) | (eligible >= dimensions.n_units)):
+                raise ValueError("eligible_units contains an invalid unit position")
+        if sizes.sum() > eligible.size:
+            raise ValueError("cohort_sizes cannot exceed the eligible unit count")
+
+        randomized = rng.permutation(eligible)
+        categories = np.full(dimensions.n_units, periods.size, dtype=np.int64)
+        adoption_times = np.full(
+            dimensions.n_units, dimensions.n_periods, dtype=np.int64
+        )
+        treatment = np.zeros((dimensions.n_units, dimensions.n_periods), dtype=float)
+        cohort_units: list[np.ndarray] = []
+        start = 0
+        for category, (period, size) in enumerate(zip(periods, sizes, strict=True)):
+            units = np.sort(randomized[start : start + size])
+            start += int(size)
+            categories[units] = category
+            adoption_times[units] = period
+            treatment[units, period:] = 1.0
+            cohort_units.append(units)
+
+        probabilities = np.zeros((dimensions.n_units, periods.size + 1))
+        probabilities[:, -1] = 1.0
+        probabilities[eligible, :-1] = sizes / eligible.size
+        probabilities[eligible, -1] = 1.0 - sizes.sum() / eligible.size
+        return Draw(
+            treatment,
+            {
+                "kind": "randomized_staggered_adoption",
+                "adoption_periods": periods,
+                "cohort_sizes": sizes,
+                "cohort_units": tuple(cohort_units),
+                "adoption_times": adoption_times,
+                "assigned_categories": categories,
+                "eligible_units": eligible,
+                "generalized_propensity_scores": probabilities,
+                "never_treated_category": periods.size,
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Logit:
+    """Assign one cohort using a sigmoid propensity based on unit features.
+
+    Observable coefficients give assignment that is unconfounded conditional on
+    the recorded covariates. Nonzero unobservable coefficients select on latent
+    unit features that an estimator does not receive as covariates.
+    """
+
+    adoption_period: int
+    intercept: float = 0.0
+    observable_coefficients: Sequence[float] = ()
+    unobservable_coefficients: Sequence[float] = ()
+
+    def __post_init__(self) -> None:
+        if self.adoption_period < 0:
+            raise ValueError("adoption_period must be nonnegative")
+        if not np.isfinite(self.intercept):
+            raise ValueError("intercept must be finite")
+        observable = tuple(float(value) for value in self.observable_coefficients)
+        unobservable = tuple(float(value) for value in self.unobservable_coefficients)
+        if not np.all(np.isfinite(observable)):
+            raise ValueError("observable_coefficients must be finite")
+        if not np.all(np.isfinite(unobservable)):
+            raise ValueError("unobservable_coefficients must be finite")
+        object.__setattr__(self, "observable_coefficients", observable)
+        object.__setattr__(self, "unobservable_coefficients", unobservable)
+
+    def assign(
+        self,
+        context: AssignmentContext | Dimensions,
+        rng: np.random.Generator,
+    ) -> Draw:
+        assignment_context = _as_assignment_context(context)
+        dimensions = assignment_context.dimensions
+        if self.adoption_period >= dimensions.n_periods:
+            raise ValueError("adoption_period must be a valid time position")
+
+        observable = np.asarray(self.observable_coefficients, dtype=float)
+        unobservable = np.asarray(self.unobservable_coefficients, dtype=float)
+        if observable.size != assignment_context.observables.shape[1]:
+            raise ValueError(
+                "observable_coefficients must match the observable feature count"
+            )
+        if unobservable.size != assignment_context.unobservables.shape[1]:
+            raise ValueError(
+                "unobservable_coefficients must match the unobservable feature count"
+            )
+
+        linear_predictor = np.full(dimensions.n_units, self.intercept, dtype=float)
+        linear_predictor += assignment_context.observables @ observable
+        linear_predictor += assignment_context.unobservables @ unobservable
+        propensity = _sigmoid(linear_predictor)
+        treated_mask = rng.random(dimensions.n_units) < propensity
+        treated = np.flatnonzero(treated_mask).astype(np.int64, copy=False)
+        treatment = np.zeros((dimensions.n_units, dimensions.n_periods), dtype=float)
+        treatment[treated, self.adoption_period :] = 1.0
+        return Draw(
+            treatment,
+            {
+                "kind": "binary_logit",
+                "treated_units": treated,
+                "adoption_period": self.adoption_period,
+                "linear_predictor": linear_predictor,
+                "propensity_scores": propensity,
+                "observable_coefficients": observable,
+                "unobservable_coefficients": unobservable,
+            },
+        )
+
+
+def _coefficient_matrix(
+    coefficients: Sequence[Sequence[float]],
+    *,
+    n_cohorts: int,
+    n_features: int,
+    name: str,
+) -> np.ndarray:
+    if len(coefficients) == 0:
+        return np.zeros((n_cohorts, n_features), dtype=float)
+    matrix = np.asarray(coefficients, dtype=float)
+    expected = (n_cohorts, n_features)
+    if matrix.shape != expected:
+        raise ValueError(f"{name} must have shape {expected}")
+    if not np.all(np.isfinite(matrix)):
+        raise ValueError(f"{name} must be finite")
+    return matrix
+
+
+@dataclass(frozen=True, slots=True)
+class MultinomialLogit:
+    """Map units to adoption cohorts with a multinomial-logit GPS.
+
+    The supplied adoption periods are the non-baseline categories. Never treated
+    is the baseline category with a normalized linear predictor of zero.
+    """
+
+    adoption_periods: Sequence[int]
+    intercepts: Sequence[float] = ()
+    observable_coefficients: Sequence[Sequence[float]] = ()
+    unobservable_coefficients: Sequence[Sequence[float]] = ()
+
+    def __post_init__(self) -> None:
+        adoption_periods = tuple(int(value) for value in self.adoption_periods)
+        if not adoption_periods:
+            raise ValueError("adoption_periods must contain at least one cohort")
+        if len(set(adoption_periods)) != len(adoption_periods):
+            raise ValueError("adoption_periods must be unique")
+        intercepts = tuple(float(value) for value in self.intercepts)
+        observable = tuple(
+            tuple(float(value) for value in row) for row in self.observable_coefficients
+        )
+        unobservable = tuple(
+            tuple(float(value) for value in row)
+            for row in self.unobservable_coefficients
+        )
+        object.__setattr__(self, "adoption_periods", adoption_periods)
+        object.__setattr__(self, "intercepts", intercepts)
+        object.__setattr__(self, "observable_coefficients", observable)
+        object.__setattr__(self, "unobservable_coefficients", unobservable)
+
+    def assign(
+        self,
+        context: AssignmentContext | Dimensions,
+        rng: np.random.Generator,
+    ) -> Draw:
+        assignment_context = _as_assignment_context(context)
+        dimensions = assignment_context.dimensions
+        periods = np.asarray(self.adoption_periods, dtype=np.int64)
+        if np.any((periods < 0) | (periods >= dimensions.n_periods)):
+            raise ValueError("adoption_periods must contain valid time positions")
+        n_cohorts = periods.size
+        if len(self.intercepts) == 0:
+            intercepts = np.zeros(n_cohorts, dtype=float)
+        else:
+            intercepts = np.asarray(self.intercepts, dtype=float)
+            if intercepts.shape != (n_cohorts,):
+                raise ValueError("intercepts must match the adoption cohort count")
+            if not np.all(np.isfinite(intercepts)):
+                raise ValueError("intercepts must be finite")
+        observable = _coefficient_matrix(
+            self.observable_coefficients,
+            n_cohorts=n_cohorts,
+            n_features=assignment_context.observables.shape[1],
+            name="observable_coefficients",
+        )
+        unobservable = _coefficient_matrix(
+            self.unobservable_coefficients,
+            n_cohorts=n_cohorts,
+            n_features=assignment_context.unobservables.shape[1],
+            name="unobservable_coefficients",
+        )
+
+        cohort_logits = np.broadcast_to(intercepts, (dimensions.n_units, n_cohorts))
+        cohort_logits = np.array(cohort_logits, copy=True)
+        cohort_logits += assignment_context.observables @ observable.T
+        cohort_logits += assignment_context.unobservables @ unobservable.T
+        logits = np.column_stack((cohort_logits, np.zeros(dimensions.n_units)))
+        centered = logits - logits.max(axis=1, keepdims=True)
+        exponentiated = np.exp(centered)
+        probabilities = exponentiated / exponentiated.sum(axis=1, keepdims=True)
+        uniforms = rng.random(dimensions.n_units)
+        categories = np.sum(
+            uniforms[:, None] > np.cumsum(probabilities, axis=1), axis=1
+        )
+        categories = np.minimum(categories, n_cohorts).astype(np.int64, copy=False)
+
+        adoption_times = np.full(
+            dimensions.n_units, dimensions.n_periods, dtype=np.int64
+        )
+        treatment = np.zeros((dimensions.n_units, dimensions.n_periods), dtype=float)
+        for category, period in enumerate(periods):
+            units = np.flatnonzero(categories == category)
+            adoption_times[units] = period
+            treatment[units, period:] = 1.0
+        return Draw(
+            treatment,
+            {
+                "kind": "generalized_propensity",
+                "adoption_periods": periods,
+                "adoption_times": adoption_times,
+                "assigned_categories": categories,
+                "generalized_propensity_scores": probabilities,
+                "cohort_linear_predictors": cohort_logits,
+                "intercepts": intercepts,
+                "observable_coefficients": observable,
+                "unobservable_coefficients": unobservable,
+                "never_treated_category": n_cohorts,
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SparseLogit:
     """Select a random sparse feature index for one-cohort logit assignment."""
 
     adoption_period: int
@@ -48,9 +491,9 @@ class SparseLogitAssignment:
 
     def assign(
         self,
-        context: AssignmentContext | PanelDimensions,
+        context: AssignmentContext | Dimensions,
         rng: np.random.Generator,
-    ) -> ComponentDraw:
+    ) -> Draw:
         assignment_context = (
             context
             if isinstance(context, AssignmentContext)
@@ -82,7 +525,7 @@ class SparseLogitAssignment:
         treated = rng.random(dimensions.n_units) < propensity
         treatment = np.zeros((dimensions.n_units, dimensions.n_periods))
         treatment[treated, self.adoption_period :] = 1.0
-        return ComponentDraw(
+        return Draw(
             treatment,
             {
                 "kind": "sparse_logit",

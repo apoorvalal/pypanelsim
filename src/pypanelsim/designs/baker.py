@@ -6,19 +6,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .components import (
-    AssignmentContext,
-    ComponentDraw,
-    PanelDimensions,
-    SimulationContext,
-    UnitFeatureDraw,
-)
-from .data import PanelDataset
-from .simulator import PanelSimulator
+from ..core import AssignmentContext, Dimensions, Draw, SimulationContext, UnitFeatures
+from ..simulator import Design
 
 
 @dataclass(frozen=True, slots=True)
-class BakerPanelConfig:
+class BakerConfig:
     """Configuration for the normalized Baker event-study failure design.
 
     The original replication samples fixed effects and residuals from private
@@ -106,10 +99,10 @@ class BakerPanelConfig:
         return tuple(year - self.start_year for year in self.adoption_years)
 
     @property
-    def dimensions(self) -> PanelDimensions:
+    def dimensions(self) -> Dimensions:
         """Rectangular dimensions for the generic simulation pipeline."""
 
-        return PanelDimensions(self.n_units, self.n_periods)
+        return Dimensions(self.n_units, self.n_periods)
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,15 +116,15 @@ class BakerStateFeatures:
             raise ValueError("n_states must be positive")
 
     def generate(
-        self, dimensions: PanelDimensions, rng: np.random.Generator
-    ) -> UnitFeatureDraw:
+        self, dimensions: Dimensions, rng: np.random.Generator
+    ) -> UnitFeatures:
         state_ids = rng.integers(
             0,
             self.n_states,
             size=dimensions.n_units,
             dtype=np.int64,
         )
-        return UnitFeatureDraw(
+        return UnitFeatures(
             observables=state_ids[:, None],
             unobservables=np.empty((dimensions.n_units, 0), dtype=float),
             metadata={
@@ -168,9 +161,9 @@ class BakerCohortAssignment:
 
     def assign(
         self,
-        context: AssignmentContext | PanelDimensions,
+        context: AssignmentContext | Dimensions,
         rng: np.random.Generator,
-    ) -> ComponentDraw:
+    ) -> Draw:
         if not isinstance(context, AssignmentContext):
             raise ValueError("Baker cohort assignment requires state features")
         dimensions = context.dimensions
@@ -198,7 +191,7 @@ class BakerCohortAssignment:
         treatment = (
             np.arange(dimensions.n_periods)[None, :] >= cohort_by_unit[:, None]
         ).astype(float)
-        return ComponentDraw(
+        return Draw(
             treatment,
             {
                 "kind": "baker_randomized_state_cohorts",
@@ -229,9 +222,7 @@ class BakerAdditiveOutcome:
             if not np.isfinite(value) or value < 0.0:
                 raise ValueError(f"{name} must be finite and nonnegative")
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         unit_effects = rng.normal(
             scale=self.unit_effect_scale,
             size=context.dimensions.n_units,
@@ -245,7 +236,7 @@ class BakerAdditiveOutcome:
             size=(context.dimensions.n_units, context.dimensions.n_periods),
         )
         values = unit_effects[:, None] + time_effects[None, :] + errors
-        return ComponentDraw(
+        return Draw(
             values,
             {
                 "kind": "baker_additive_fixed_effects",
@@ -282,9 +273,7 @@ class BakerDynamicEffect:
         if not np.isfinite(self.effect_scale) or self.effect_scale < 0.0:
             raise ValueError("effect_scale must be finite and nonnegative")
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         del rng
         adoption = context.adoption_times
         unit_slopes = np.full(context.dimensions.n_units, np.nan, dtype=float)
@@ -298,7 +287,7 @@ class BakerDynamicEffect:
             np.arange(context.dimensions.n_periods)[None, :] - adoption[:, None] + 1
         )
         values = unit_slopes[:, None] * np.maximum(event_time, 0) * context.treatment
-        return ComponentDraw(
+        return Draw(
             values,
             {
                 "kind": "baker_dynamic_heterogeneous_effect",
@@ -312,14 +301,15 @@ class BakerDynamicEffect:
         )
 
 
-def baker_design(config: BakerPanelConfig | None = None) -> PanelSimulator:
+def baker(config: BakerConfig | None = None) -> Design:
     """Build the Baker staggered-adoption event-study failure design."""
 
-    resolved = BakerPanelConfig() if config is None else config
-    return PanelSimulator(
+    resolved = BakerConfig() if config is None else config
+    return Design(
         name="baker_event_study",
-        dimensions=resolved.dimensions,
-        feature_model=BakerStateFeatures(
+        n_units=resolved.dimensions.n_units,
+        n_periods=resolved.dimensions.n_periods,
+        features=BakerStateFeatures(
             n_states=resolved.n_states,
         ),
         assignment=BakerCohortAssignment(
@@ -327,25 +317,14 @@ def baker_design(config: BakerPanelConfig | None = None) -> PanelSimulator:
             cohort_state_counts=resolved.cohort_state_counts,
             start_year=resolved.start_year,
         ),
-        outcome_model=BakerAdditiveOutcome(
+        outcome=BakerAdditiveOutcome(
             unit_effect_scale=resolved.unit_effect_scale,
             time_effect_scale=resolved.time_effect_scale,
             noise_scale=resolved.noise_scale,
         ),
-        effect_model=BakerDynamicEffect(
+        effect=BakerDynamicEffect(
             adoption_periods=resolved.adoption_periods,
             cohort_effect_slopes=resolved.cohort_effect_slopes,
             effect_scale=resolved.effect_scale,
         ),
     )
-
-
-def baker(
-    *,
-    config: BakerPanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one Baker event-study panel."""
-
-    return baker_design(config).simulate(seed=seed, rng=rng)

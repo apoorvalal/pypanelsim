@@ -1,28 +1,33 @@
 import numpy as np
 
-from pypanelsim import (
-    ARMAErrorOutcome,
-    ClusteredTrendOutcome,
-    CorrelatedGaussianFeatures,
-    GaussianUnitFeatures,
-    LowRankFactorOutcome,
-    PanelDimensions,
-    PanelSimulator,
-    RandomARMAErrorOutcome,
-    RandomizedSingleCohortAssignment,
+from pypanelsim import Design
+from pypanelsim.assignments import RandomCohort
+from pypanelsim.core import (
+    Dimensions,
+    RandomStreams,
     SimulationContext,
-    SimulationSeeds,
-    TwoWayFixedEffectsOutcome,
-    UnitPositionOutcome,
-    UnitTrendOutcome,
+)
+from pypanelsim.effects import Constant
+from pypanelsim.features import (
+    CorrelatedGaussian,
+    GaussianUnits,
     att_dml_nonlinear_basis,
 )
-from pypanelsim.components import CallableOutcomeModel, ConstantEffect
+from pypanelsim.outcomes import (
+    ARMA,
+    CallableOutcomeModel,
+    ClusteredTrend,
+    LowRankFactors,
+    RandomARMA,
+    TwoWayFixedEffects,
+    UnitPosition,
+    UnitTrend,
+)
 
 
 def test_correlated_features_keep_raw_estimator_covariates() -> None:
-    dimensions = PanelDimensions(4000, 2)
-    draw = CorrelatedGaussianFeatures(
+    dimensions = Dimensions(4000, 2)
+    draw = CorrelatedGaussian(
         n_features=6,
         correlation=0.5,
         transform=att_dml_nonlinear_basis,
@@ -36,12 +41,10 @@ def test_correlated_features_keep_raw_estimator_covariates() -> None:
 
 
 def test_two_way_fixed_effects_and_rank_k_factor_expose_components() -> None:
-    dimensions = PanelDimensions(30, 20)
+    dimensions = Dimensions(30, 20)
     context = SimulationContext(dimensions, np.zeros((30, 20)))
-    twfe = TwoWayFixedEffectsOutcome(1.0, 0.5, 0.0).generate(
-        context, np.random.default_rng(5)
-    )
-    factor = LowRankFactorOutcome(rank=3, noise_scale=0.0).generate(
+    twfe = TwoWayFixedEffects(1.0, 0.5, 0.0).generate(context, np.random.default_rng(5))
+    factor = LowRankFactors(rank=3, noise_scale=0.0).generate(
         context, np.random.default_rng(6)
     )
 
@@ -53,14 +56,14 @@ def test_two_way_fixed_effects_and_rank_k_factor_expose_components() -> None:
 
 
 def test_arma_unit_trend_and_cluster_trend_have_panel_shape() -> None:
-    dimensions = PanelDimensions(20, 30)
+    dimensions = Dimensions(20, 30)
     context = SimulationContext(dimensions, np.zeros((20, 30)))
     models = (
-        ARMAErrorOutcome((0.4,), (0.2,), burn_in=20),
-        RandomARMAErrorOutcome(2, 2, burn_in=20),
-        UnitTrendOutcome(0.5),
-        UnitPositionOutcome(0.0, 2.0, 0.5),
-        ClusteredTrendOutcome(4, 0.5),
+        ARMA((0.4,), (0.2,), burn_in=20),
+        RandomARMA(2, 2, burn_in=20),
+        UnitTrend(0.5),
+        UnitPosition(0.0, 2.0, 0.5),
+        ClusteredTrend(4, 0.5),
     )
     for model in models:
         draw = model.generate(context, np.random.default_rng(7))
@@ -69,21 +72,18 @@ def test_arma_unit_trend_and_cluster_trend_have_panel_shape() -> None:
 
 
 def test_named_streams_isolate_assignment_from_unrelated_feature_draws() -> None:
-    dimensions = PanelDimensions(50, 8)
+    dimensions = Dimensions(50, 8)
     common = {
-        "dimensions": dimensions,
-        "assignment": RandomizedSingleCohortAssignment(15, 5),
-        "outcome_model": CallableOutcomeModel(
-            lambda context, rng: rng.normal(size=(50, 8))
-        ),
-        "effect_model": ConstantEffect(),
+        "n_units": dimensions.n_units,
+        "n_periods": dimensions.n_periods,
+        "assignment": RandomCohort(15, 5),
+        "outcome": CallableOutcomeModel(lambda context, rng: rng.normal(size=(50, 8))),
+        "effect": Constant(),
     }
-    without_features = PanelSimulator(name="plain", **common)
-    with_features = PanelSimulator(
-        name="features", feature_model=GaussianUnitFeatures(3, 2), **common
-    )
+    without_features = Design(name="plain", **common)
+    with_features = Design(name="features", features=GaussianUnits(3, 2), **common)
 
-    first = without_features.simulate(streams=SimulationSeeds.from_seed(11))
-    second = with_features.simulate(streams=SimulationSeeds.from_seed(11))
+    first = without_features.simulate(streams=RandomStreams.from_seed(11))
+    second = with_features.simulate(streams=RandomStreams.from_seed(11))
     np.testing.assert_array_equal(first.treatment, second.treatment)
     assert set(second.unit_annotations) >= {"ever_treated", "adoption_period"}

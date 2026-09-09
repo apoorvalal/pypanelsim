@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pypanelsim import (
+from pypanelsim.designs import (
     FTestCohortConfig,
     FTestTemporalConfig,
     available_ftest_cohort_designs,
@@ -114,12 +114,7 @@ def test_every_temporal_design_simulates_its_declared_profile(name: str) -> None
         adoption_period=5,
         n_treated=16,
     )
-    panel = ftest_temporal(
-        name,
-        config=config,
-        profile_seed=17,
-        seed=23,
-    )
+    panel = ftest_temporal(name, config=config, profile_seed=17).simulate(seed=23)
     profile = ftest_temporal_profile(name, config=config, seed=17)
 
     assert panel.shape == (40, 12)
@@ -135,7 +130,7 @@ def test_every_temporal_design_simulates_its_declared_profile(name: str) -> None
 @pytest.mark.parametrize("name", COHORT_NAMES)
 def test_every_cohort_design_simulates_its_declared_profiles(name: str) -> None:
     config = FTestCohortConfig(n_units=80)
-    panel = ftest_cohort(name, config=config, seed=29)
+    panel = ftest_cohort(name, config=config).simulate(seed=29)
     profiles = ftest_cohort_profiles(name, config=config)
 
     assert panel.shape == (80, 30)
@@ -157,8 +152,8 @@ def test_every_cohort_design_simulates_its_declared_profiles(name: str) -> None:
 
 def test_ftest_draws_are_reproducible_and_names_are_validated() -> None:
     config = FTestCohortConfig(n_units=80)
-    first = ftest_cohort("novelty_effects", config=config, seed=31)
-    second = ftest_cohort("novelty_effects", config=config, seed=31)
+    first = ftest_cohort("novelty_effects", config=config).simulate(seed=31)
+    second = ftest_cohort("novelty_effects", config=config).simulate(seed=31)
     np.testing.assert_array_equal(first.outcome, second.outcome)
     np.testing.assert_array_equal(first.treatment, second.treatment)
 

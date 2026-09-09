@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import pypanelsim as pps
+from pypanelsim import designs
 
 pytest.importorskip("pandas")
 pytest.importorskip("pyfixest")
@@ -22,8 +22,8 @@ def _post_rmse(results) -> float:
 
 
 def test_saturated_event_study_recovers_noiseless_baker_truth() -> None:
-    config = pps.BakerPanelConfig(n_units=100, noise_scale=0.0)
-    panel = pps.baker(config=config, seed=9)
+    config = designs.BakerConfig(n_units=100, noise_scale=0.0)
+    panel = designs.baker(config=config).simulate(seed=9)
 
     with warnings.catch_warnings():
         warnings.filterwarnings(

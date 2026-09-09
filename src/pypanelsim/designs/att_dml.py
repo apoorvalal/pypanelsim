@@ -7,33 +7,24 @@ from types import MappingProxyType
 
 import numpy as np
 
-from ..assignments import SparseLogitAssignment
-from ..components import (
-    AdditiveFactorOutcome,
-    BinaryLogitAssignment,
-    ComponentDraw,
-    ConstantEffect,
-    PanelDimensions,
-    RandomizedSingleCohortAssignment,
-    RandomizedStaggeredAdoption,
-    SimulationContext,
-    SumOutcomeModel,
-)
-from ..data import PanelDataset
+from ..assignments import Logit, RandomCohort, RandomStaggered, SparseLogit
+from ..core import Dimensions, Draw, SimulationContext
+from ..effects import Constant, Gaussian
 from ..features import (
-    CorrelatedGaussianFeatures,
-    LatentGradientFeatures,
+    CorrelatedGaussian,
+    LatentGradient,
     att_dml_nonlinear_basis,
 )
 from ..outcomes import (
-    ARMAErrorOutcome,
-    ClusteredTrendOutcome,
-    LatentSelectionOutcome,
-    RandomARMAErrorOutcome,
-    UnitPositionOutcome,
+    ARMA,
+    ClusteredTrend,
+    LatentSelection,
+    RandomARMA,
+    Sum,
+    TwoWayFixedEffects,
+    UnitPosition,
 )
-from ..profiles import GaussianCellEffect
-from ..simulator import PanelSimulator, SimulationSeeds
+from ..simulator import Design
 
 _DESIGNS = MappingProxyType(
     {
@@ -89,8 +80,8 @@ class ATTDMConditionalConfig:
             raise ValueError("trend_strength must be finite and nonnegative")
 
     @property
-    def dimensions(self) -> PanelDimensions:
-        return PanelDimensions(self.n_units, 2)
+    def dimensions(self) -> Dimensions:
+        return Dimensions(self.n_units, 2)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,8 +103,8 @@ class ATTDMLatentConfig:
             raise ValueError("treatment_effect must be finite")
 
     @property
-    def dimensions(self) -> PanelDimensions:
-        return PanelDimensions(self.n_units, self.n_periods)
+    def dimensions(self) -> Dimensions:
+        return Dimensions(self.n_units, self.n_periods)
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,8 +148,8 @@ class ATTDMClusteredConfig:
             raise ValueError("trim_share must lie in [0, 0.5)")
 
     @property
-    def dimensions(self) -> PanelDimensions:
-        return PanelDimensions(self.n_units, self.n_periods)
+    def dimensions(self) -> Dimensions:
+        return Dimensions(self.n_units, self.n_periods)
 
 
 def _random_sparse(
@@ -187,9 +178,7 @@ def _random_sparse(
 class _ConditionalTrendOutcome:
     config: ATTDMConditionalConfig
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         features = context.observables
         n_features = features.shape[1]
         n_active = self.config.n_active
@@ -221,7 +210,7 @@ class _ConditionalTrendOutcome:
             + change_error
         )
         values = np.column_stack((baseline, baseline + change))
-        return ComponentDraw(
+        return Draw(
             values,
             {
                 "kind": "att_dml_conditional_trend",
@@ -237,22 +226,23 @@ class _ConditionalTrendOutcome:
         )
 
 
-def _conditional_design(config: ATTDMConditionalConfig) -> PanelSimulator:
+def _conditional_design(config: ATTDMConditionalConfig) -> Design:
     transform = att_dml_nonlinear_basis if config.nonlinear else None
-    return PanelSimulator(
+    return Design(
         name=(
             "att_dml_conditional_parallel_trends_nonlinear"
             if config.nonlinear
             else "att_dml_conditional_parallel_trends"
         ),
-        dimensions=config.dimensions,
-        feature_model=CorrelatedGaussianFeatures(
+        n_units=config.dimensions.n_units,
+        n_periods=config.dimensions.n_periods,
+        features=CorrelatedGaussian(
             n_features=config.n_features,
             correlation=0.5,
             transform=transform,
             estimator_uses_raw=True,
         ),
-        assignment=SparseLogitAssignment(
+        assignment=SparseLogit(
             adoption_period=1,
             n_active=config.n_active,
             intercept=-1.0,
@@ -260,8 +250,8 @@ def _conditional_design(config: ATTDMConditionalConfig) -> PanelSimulator:
             logit_noise_scale=0.05,
             required_active_features=((-3, -2, -1) if config.nonlinear else ()),
         ),
-        outcome_model=_ConditionalTrendOutcome(config),
-        effect_model=GaussianCellEffect(
+        outcome=_ConditionalTrendOutcome(config),
+        effect=Gaussian(
             config.treatment_effect,
             config.treatment_effect_noise_scale,
         ),
@@ -269,8 +259,8 @@ def _conditional_design(config: ATTDMConditionalConfig) -> PanelSimulator:
     )
 
 
-def _latent_design(config: ATTDMLatentConfig, *, stable: bool) -> PanelSimulator:
-    assignment = BinaryLogitAssignment(
+def _latent_design(config: ATTDMLatentConfig, *, stable: bool) -> Design:
+    assignment = Logit(
         adoption_period=config.n_periods - 1,
         intercept=0.0,
         observable_coefficients=(),
@@ -278,15 +268,14 @@ def _latent_design(config: ATTDMLatentConfig, *, stable: bool) -> PanelSimulator
             (0.0,) if config.unconfounded_assignment else (1.0,)
         ),
     )
-    return PanelSimulator(
+    return Design(
         name=f"att_dml_latent_{'parallel' if stable else 'nonparallel'}",
-        dimensions=config.dimensions,
-        feature_model=LatentGradientFeatures(),
+        n_units=config.dimensions.n_units,
+        n_periods=config.dimensions.n_periods,
+        features=LatentGradient(),
         assignment=assignment,
-        outcome_model=LatentSelectionOutcome(
-            stable=stable, noise_scale=config.noise_scale
-        ),
-        effect_model=ConstantEffect(config.treatment_effect),
+        outcome=LatentSelection(stable=stable, noise_scale=config.noise_scale),
+        effect=Constant(config.treatment_effect),
     )
 
 
@@ -296,7 +285,7 @@ def _clustered_assignment(config: ATTDMClusteredConfig):
         eligible = tuple(range(trimmed, config.n_units - trimmed))
         if config.n_treated > len(eligible):
             raise ValueError("n_treated exceeds the trimmed eligible unit count")
-        return RandomizedSingleCohortAssignment(
+        return RandomCohort(
             config.n_treated,
             config.adoption_period,
             eligible_units=eligible,
@@ -306,32 +295,33 @@ def _clustered_assignment(config: ATTDMClusteredConfig):
     periods = tuple(range(config.adoption_period, config.adoption_period + n_cohorts))
     quotient, remainder = divmod(config.n_treated, n_cohorts)
     sizes = tuple(quotient + (index < remainder) for index in range(n_cohorts))
-    return RandomizedStaggeredAdoption(periods, sizes)
+    return RandomStaggered(periods, sizes)
 
 
-def _clustered_design(config: ATTDMClusteredConfig) -> PanelSimulator:
+def _clustered_design(config: ATTDMClusteredConfig) -> Design:
     if config.randomize_arma:
-        arma_model = RandomARMAErrorOutcome(
+        arma_model = RandomARMA(
             max_ar_order=config.max_ar_order,
             max_ma_order=config.max_ma_order,
             ar_bound=config.ar_bound,
             ma_bound=config.ma_bound,
         )
     else:
-        arma_model = ARMAErrorOutcome(
+        arma_model = ARMA(
             config.ar_coefficients,
             config.ma_coefficients,
             innovation_scale=1.0,
         )
-    return PanelSimulator(
+    return Design(
         name=f"att_dml_clustered_arma_{config.assignment_pattern}",
-        dimensions=config.dimensions,
+        n_units=config.dimensions.n_units,
+        n_periods=config.dimensions.n_periods,
         assignment=_clustered_assignment(config),
-        outcome_model=SumOutcomeModel(
+        outcome=Sum(
             (
-                UnitPositionOutcome(0.0, 2.0, 1.0),
-                AdditiveFactorOutcome(0.0, 1.0, 0.5),
-                ClusteredTrendOutcome(
+                UnitPosition(0.0, 2.0, 1.0),
+                TwoWayFixedEffects(0.0, 1.0, 0.5),
+                ClusteredTrend(
                     config.n_clusters,
                     config.trend_scale,
                     within_cluster_scale=0.05,
@@ -340,17 +330,17 @@ def _clustered_design(config: ATTDMClusteredConfig) -> PanelSimulator:
                 arma_model,
             )
         ),
-        effect_model=ConstantEffect(0.0),
+        effect=Constant(0.0),
     )
 
 
-def att_dml_design(
+def att_dml(
     name: str,
     *,
     config: (
         ATTDMConditionalConfig | ATTDMLatentConfig | ATTDMClusteredConfig | None
     ) = None,
-) -> PanelSimulator:
+) -> Design:
     """Build one named ATT-DML simulator."""
 
     if name not in _DESIGNS:
@@ -382,20 +372,3 @@ def att_dml_design(
         raise TypeError("clustered_arma requires ATTDMClusteredConfig")
     clustered = ATTDMClusteredConfig() if config is None else config
     return _clustered_design(clustered)
-
-
-def att_dml(
-    name: str,
-    *,
-    config: (
-        ATTDMConditionalConfig | ATTDMLatentConfig | ATTDMClusteredConfig | None
-    ) = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-    streams: SimulationSeeds | None = None,
-) -> PanelDataset:
-    """Draw one panel from an ATT-DML design."""
-
-    return att_dml_design(name, config=config).simulate(
-        seed=seed, rng=rng, streams=streams
-    )

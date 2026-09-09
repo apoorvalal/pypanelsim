@@ -9,17 +9,11 @@ from typing import Any
 
 import numpy as np
 
-from .components import (
-    CallableOutcomeModel,
-    CohortEventTimeEffect,
-    ComponentDraw,
-    PanelDimensions,
-    RandomizedSingleCohortAssignment,
-    RandomizedStaggeredAdoption,
-    SimulationContext,
-)
-from .data import PanelDataset
-from .simulator import PanelSimulator, resolve_rng
+from ..assignments import RandomCohort, RandomStaggered
+from ..core import Dimensions, Draw, SimulationContext, resolve_rng
+from ..effects import CohortEventTime
+from ..outcomes import CallableOutcomeModel
+from ..simulator import Design
 
 _TEMPORAL_LABELS = MappingProxyType(
     {
@@ -115,10 +109,10 @@ class FTestTemporalConfig:
         return self.n_units // 2 if self.n_treated is None else self.n_treated
 
     @property
-    def dimensions(self) -> PanelDimensions:
+    def dimensions(self) -> Dimensions:
         """Return generic panel dimensions for composition."""
 
-        return PanelDimensions(self.n_units, self.n_periods)
+        return Dimensions(self.n_units, self.n_periods)
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,10 +179,10 @@ class FTestCohortConfig:
         return tuple(int(self.n_units * share) for share in self.cohort_shares)
 
     @property
-    def dimensions(self) -> PanelDimensions:
+    def dimensions(self) -> Dimensions:
         """Return generic panel dimensions for composition."""
 
-        return PanelDimensions(self.n_units, self.n_periods)
+        return Dimensions(self.n_units, self.n_periods)
 
 
 def _unknown_design(name: str, labels: Mapping[str, str], suite: str) -> None:
@@ -313,7 +307,7 @@ def _temporal_outcome(
     rng: np.random.Generator,
     *,
     config: FTestTemporalConfig,
-) -> ComponentDraw:
+) -> Draw:
     n_units = context.dimensions.n_units
     n_periods = context.dimensions.n_periods
     unit_effects = rng.normal(scale=config.unit_effect_scale, size=n_units)
@@ -335,7 +329,7 @@ def _temporal_outcome(
         + unit_trends[:, None] * time[None, :]
         + residuals
     )
-    return ComponentDraw(
+    return Draw(
         untreated,
         {
             "kind": "ftest_temporal_outcome",
@@ -353,7 +347,7 @@ def _cohort_outcome(
     rng: np.random.Generator,
     *,
     config: FTestCohortConfig,
-) -> ComponentDraw:
+) -> Draw:
     n_units = context.dimensions.n_units
     n_periods = context.dimensions.n_periods
     unit_effects = rng.normal(scale=config.unit_effect_scale, size=n_units)
@@ -377,7 +371,7 @@ def _cohort_outcome(
             config.unit_error_rho * residuals[:, period - 1] + innovations[:, period]
         )
     untreated = unit_effects[:, None] + time_effects[None, :] + residuals
-    return ComponentDraw(
+    return Draw(
         untreated,
         {
             "kind": "ftest_cohort_outcome",
@@ -391,91 +385,52 @@ def _cohort_outcome(
     )
 
 
-def ftest_temporal_design(
-    name: str,
-    *,
-    config: FTestTemporalConfig | None = None,
-    profile_seed: int | np.random.SeedSequence | None = 42,
-) -> PanelSimulator:
-    """Build a reusable simulator for a single-cohort temporal-effect DGP."""
-
-    resolved = FTestTemporalConfig() if config is None else config
-    profile = ftest_temporal_profile(name, config=resolved, seed=profile_seed)
-    return PanelSimulator(
-        name=f"ftest_temporal_{name}",
-        dimensions=resolved.dimensions,
-        assignment=RandomizedSingleCohortAssignment(
-            n_treated=resolved.treated_count,
-            adoption_period=resolved.adoption_period,
-        ),
-        outcome_model=CallableOutcomeModel(
-            lambda context, rng: _temporal_outcome(context, rng, config=resolved),
-            name="ftest_temporal_outcome",
-        ),
-        effect_model=CohortEventTimeEffect({resolved.adoption_period: profile}),
-    )
-
-
-def ftest_cohort_design(
-    name: str,
-    *,
-    config: FTestCohortConfig | None = None,
-) -> PanelSimulator:
-    """Build a reusable simulator for a three-cohort heterogeneity DGP."""
-
-    resolved = FTestCohortConfig() if config is None else config
-    profiles = ftest_cohort_profiles(name, config=resolved)
-    return PanelSimulator(
-        name=f"ftest_cohort_{name}",
-        dimensions=resolved.dimensions,
-        assignment=RandomizedStaggeredAdoption(
-            adoption_periods=resolved.adoption_periods,
-            cohort_sizes=resolved.cohort_sizes,
-        ),
-        outcome_model=CallableOutcomeModel(
-            lambda context, rng: _cohort_outcome(context, rng, config=resolved),
-            name="ftest_cohort_outcome",
-        ),
-        effect_model=CohortEventTimeEffect(profiles),
-    )
-
-
 def ftest_temporal(
     name: str,
     *,
     config: FTestTemporalConfig | None = None,
     profile_seed: int | np.random.SeedSequence | None = 42,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one panel from a single-cohort temporal-effect DGP."""
+) -> Design:
+    """Build a reusable simulator for a single-cohort temporal-effect DGP."""
 
-    return ftest_temporal_design(
-        name, config=config, profile_seed=profile_seed
-    ).simulate(seed=seed, rng=rng)
+    resolved = FTestTemporalConfig() if config is None else config
+    profile = ftest_temporal_profile(name, config=resolved, seed=profile_seed)
+    return Design(
+        name=f"ftest_temporal_{name}",
+        n_units=resolved.dimensions.n_units,
+        n_periods=resolved.dimensions.n_periods,
+        assignment=RandomCohort(
+            n_treated=resolved.treated_count,
+            adoption_period=resolved.adoption_period,
+        ),
+        outcome=CallableOutcomeModel(
+            lambda context, rng: _temporal_outcome(context, rng, config=resolved),
+            name="ftest_temporal_outcome",
+        ),
+        effect=CohortEventTime({resolved.adoption_period: profile}),
+    )
 
 
 def ftest_cohort(
     name: str,
     *,
     config: FTestCohortConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one panel from a three-cohort heterogeneity DGP."""
+) -> Design:
+    """Build a reusable simulator for a three-cohort heterogeneity DGP."""
 
-    return ftest_cohort_design(name, config=config).simulate(seed=seed, rng=rng)
-
-
-__all__ = [
-    "FTestCohortConfig",
-    "FTestTemporalConfig",
-    "available_ftest_cohort_designs",
-    "available_ftest_temporal_designs",
-    "ftest_cohort",
-    "ftest_cohort_design",
-    "ftest_cohort_profiles",
-    "ftest_temporal",
-    "ftest_temporal_design",
-    "ftest_temporal_profile",
-]
+    resolved = FTestCohortConfig() if config is None else config
+    profiles = ftest_cohort_profiles(name, config=resolved)
+    return Design(
+        name=f"ftest_cohort_{name}",
+        n_units=resolved.dimensions.n_units,
+        n_periods=resolved.dimensions.n_periods,
+        assignment=RandomStaggered(
+            adoption_periods=resolved.adoption_periods,
+            cohort_sizes=resolved.cohort_sizes,
+        ),
+        outcome=CallableOutcomeModel(
+            lambda context, rng: _cohort_outcome(context, rng, config=resolved),
+            name="ftest_cohort_outcome",
+        ),
+        effect=CohortEventTime(profiles),
+    )

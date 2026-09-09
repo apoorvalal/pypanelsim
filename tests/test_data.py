@@ -3,10 +3,10 @@ from types import MappingProxyType
 import numpy as np
 import pytest
 
-from pypanelsim import PanelDataset
+from pypanelsim import Panel
 
 
-def make_panel() -> PanelDataset:
+def make_panel() -> Panel:
     treatment = np.array(
         [
             [0.0, 0.0, 0.0, 0.0],
@@ -16,7 +16,7 @@ def make_panel() -> PanelDataset:
     )
     untreated = np.arange(12, dtype=float).reshape(3, 4)
     effect = treatment * 2.0
-    return PanelDataset(
+    return Panel(
         outcome=untreated + effect,
         treatment=treatment,
         untreated_outcome=untreated,
@@ -31,7 +31,7 @@ def make_panel() -> PanelDataset:
 def test_dataset_owns_read_only_arrays_and_metadata() -> None:
     source = np.arange(12, dtype=float).reshape(3, 4)
     treatment = np.zeros_like(source)
-    panel = PanelDataset(
+    panel = Panel(
         outcome=source,
         treatment=treatment,
         untreated_outcome=source,
@@ -63,31 +63,29 @@ def test_dataset_exposes_panel_and_causal_properties() -> None:
 def test_array_interchange_supports_safe_views_and_explicit_copies() -> None:
     panel = make_panel()
 
-    y_view, w_view = panel.as_arrays()
-    y_copy, w_copy = panel.as_arrays(copy=True)
+    y_view, w_view = panel.to_arrays()
+    y_copy, w_copy = panel.to_arrays(copy=True)
     assert y_view is panel.outcome
     assert w_view is panel.treatment
     assert y_copy.flags.writeable
     assert w_copy.flags.writeable
-    selected = panel.arrays(("treatment_effect", "untreated_outcome"))
+    selected = panel.to_arrays(("treatment_effect", "untreated_outcome"))
     assert selected[0] is panel.treatment_effect
     assert selected[1] is panel.untreated_outcome
 
     with pytest.raises(ValueError, match="unknown panel fields"):
-        panel.arrays(("residual",))
+        panel.to_arrays(("residual",))
 
 
 def test_long_interchange_has_one_row_per_panel_cell() -> None:
     panel = make_panel()
-    long = panel.as_long_dict()
+    long = panel.to_dict()
 
     assert set(long) == {
         "unit",
         "time",
         "outcome",
         "treatment",
-        "untreated_outcome",
-        "treatment_effect",
     }
     assert all(column.shape == (12,) for column in long.values())
     np.testing.assert_array_equal(long["unit"][:4], ["a"] * 4)
@@ -97,7 +95,7 @@ def test_long_interchange_has_one_row_per_panel_cell() -> None:
 
 def test_unit_covariates_are_read_only_and_expand_to_long_columns() -> None:
     panel = make_panel()
-    panel = PanelDataset(
+    panel = Panel(
         outcome=panel.outcome,
         treatment=panel.treatment,
         untreated_outcome=panel.untreated_outcome,
@@ -109,7 +107,7 @@ def test_unit_covariates_are_read_only_and_expand_to_long_columns() -> None:
 
     assert not panel.unit_covariates.flags.writeable
     assert panel.unit_covariate_names == ("income", "trend")
-    long = panel.as_long_dict()
+    long = panel.to_dict()
     np.testing.assert_array_equal(long["income"], np.repeat([1.0, 2.0, 3.0], 4))
     np.testing.assert_array_equal(long["trend"], np.repeat([-1.0, 0.0, 1.0], 4))
 
@@ -136,12 +134,12 @@ def test_invalid_dataset_contract_fails(
     }
     base.update(change)
     with pytest.raises(ValueError, match=message):
-        PanelDataset(**base)
+        Panel(**base)
 
 
 def test_nonabsorbing_treatment_rejects_adoption_times() -> None:
     treatment = np.array([[0.0, 1.0, 0.0]])
-    panel = PanelDataset(
+    panel = Panel(
         outcome=np.zeros((1, 3)),
         treatment=treatment,
         untreated_outcome=np.zeros((1, 3)),

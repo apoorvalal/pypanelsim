@@ -1,13 +1,165 @@
-"""Reusable untreated-outcome components."""
+"""Outcomes for panel simulation."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any
 
 import numpy as np
 
-from .components import AdditiveFactorOutcome, ComponentDraw, SimulationContext
+from .core import (
+    Draw,
+    OutcomeModel,
+    SimulationContext,
+)
+from .data import FloatMatrix
+
+OutcomeCallable = Callable[[SimulationContext, np.random.Generator], Draw | FloatMatrix]
+
+
+class Outcome:
+    """Outcome models can be added and multiplied by finite scalar weights."""
+
+    __slots__ = ()
+
+    def __add__(self, other: OutcomeModel) -> Sum:
+        return Sum((self, other))
+
+    def __radd__(self, other: object) -> Outcome:
+        if isinstance(other, (int, float)) and other == 0:
+            return self
+        return NotImplemented
+
+    def __mul__(self, weight: float) -> Sum:
+        return Sum((self,), weights=(weight,))
+
+    def __rmul__(self, weight: float) -> Sum:
+        return self * weight
+
+
+@dataclass(frozen=True, slots=True)
+class TwoWayFixedEffects(Outcome):
+    """Gaussian additive unit and time factors plus idiosyncratic noise.
+
+    The untreated outcome law is
+
+    ``Y0[i, t] = alpha[i] + gamma[t] + error[i, t]``.
+
+    Its systematic conditional-mean matrix has rank at most two and is exactly
+    a two-way fixed-effects outcome model.
+    """
+
+    unit_effect_scale: float = 1.0
+    time_effect_scale: float = 1.0
+    noise_scale: float = 0.0
+
+    def __post_init__(self) -> None:
+        for name in ("unit_effect_scale", "time_effect_scale", "noise_scale"):
+            value = getattr(self, name)
+            if not np.isfinite(value) or value < 0.0:
+                raise ValueError(f"{name} must be finite and nonnegative")
+
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
+        unit_effects = rng.normal(
+            scale=self.unit_effect_scale,
+            size=context.dimensions.n_units,
+        )
+        time_effects = rng.normal(
+            scale=self.time_effect_scale,
+            size=context.dimensions.n_periods,
+        )
+        errors = rng.normal(
+            scale=self.noise_scale,
+            size=(context.dimensions.n_units, context.dimensions.n_periods),
+        )
+        values = unit_effects[:, None] + time_effects[None, :] + errors
+        return Draw(
+            values,
+            {
+                "kind": "two_way_fixed_effects",
+                "unit_effects": unit_effects,
+                "time_effects": time_effects,
+                "errors": errors,
+                "unit_effect_scale": self.unit_effect_scale,
+                "time_effect_scale": self.time_effect_scale,
+                "noise_scale": self.noise_scale,
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Sum(Outcome):
+    """Add reusable untreated-outcome components with optional weights."""
+
+    models: Sequence[OutcomeModel]
+    weights: Sequence[float] | None = None
+
+    def __post_init__(self) -> None:
+        models = tuple(self.models)
+        if not models:
+            raise ValueError("models must contain at least one outcome model")
+        if not all(isinstance(model, OutcomeModel) for model in models):
+            raise TypeError("every model must satisfy OutcomeModel")
+        object.__setattr__(self, "models", models)
+
+        if self.weights is None:
+            weights = (1.0,) * len(models)
+        else:
+            weights = tuple(float(value) for value in self.weights)
+            if len(weights) != len(models):
+                raise ValueError("weights and models must have equal length")
+            if not np.all(np.isfinite(weights)):
+                raise ValueError("weights must contain only finite values")
+        object.__setattr__(self, "weights", weights)
+
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
+        expected = (context.dimensions.n_units, context.dimensions.n_periods)
+        values = np.zeros(expected, dtype=float)
+        components: list[Mapping[str, Any]] = []
+        for model, weight in zip(self.models, self.weights, strict=True):
+            draw = model.generate(context, rng)
+            component = np.asarray(draw.values, dtype=float)
+            if component.shape != expected:
+                raise ValueError(
+                    f"{type(model).__name__} must return values with shape {expected}"
+                )
+            if not np.all(np.isfinite(component)):
+                raise ValueError(
+                    f"{type(model).__name__} must return only finite values"
+                )
+            values += weight * component
+            components.append(
+                MappingProxyType(
+                    {
+                        "model": type(model).__name__,
+                        "weight": weight,
+                        **dict(draw.metadata),
+                    }
+                )
+            )
+        return Draw(
+            values,
+            {
+                "kind": "sum_outcome",
+                "components": tuple(components),
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class CallableOutcomeModel(Outcome):
+    """Adapt a plain Python callable to the :class:`OutcomeModel` protocol."""
+
+    function: OutcomeCallable
+    name: str = "callable_outcome"
+
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
+        result = self.function(context, rng)
+        if isinstance(result, Draw):
+            return result
+        return Draw(np.asarray(result, dtype=float), {"kind": self.name})
 
 
 def _finite_nonnegative(name: str, value: float) -> None:
@@ -27,21 +179,7 @@ def _coefficient_vector(
 
 
 @dataclass(frozen=True, slots=True)
-class TwoWayFixedEffectsOutcome(AdditiveFactorOutcome):
-    """Explicitly named additive unit and time fixed-effects primitive."""
-
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
-        draw = AdditiveFactorOutcome.generate(self, context, rng)
-        return ComponentDraw(
-            draw.values,
-            {**dict(draw.metadata), "kind": "two_way_fixed_effects"},
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class LinearFeatureOutcome:
+class LinearFeatures(Outcome):
     """Use unit features for levels and unit-specific linear trends."""
 
     level_coefficients: Sequence[float] = ()
@@ -55,9 +193,7 @@ class LinearFeatureOutcome:
             raise ValueError("source must be 'observables' or 'unobservables'")
         _finite_nonnegative("noise_scale", self.noise_scale)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         features = getattr(context, self.source)
         level = _coefficient_vector(
             self.level_coefficients,
@@ -79,7 +215,7 @@ class LinearFeatureOutcome:
             size=(context.dimensions.n_units, context.dimensions.n_periods),
         )
         values = unit_levels[:, None] + unit_trends[:, None] * time + errors
-        return ComponentDraw(
+        return Draw(
             values,
             {
                 "kind": "linear_feature",
@@ -94,7 +230,7 @@ class LinearFeatureOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class LowRankFactorOutcome:
+class LowRankFactors(Outcome):
     """Generate a generic rank-k interactive fixed-effects outcome."""
 
     rank: int = 2
@@ -121,9 +257,7 @@ class LowRankFactorOutcome:
         if any(value is not None and not np.isfinite(value) for value in means):
             raise ValueError("loading means must be finite")
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         unit_means = np.full(context.dimensions.n_units, self.loading_mean)
         if self.control_loading_mean is not None:
             unit_means[context.control_units] = self.control_loading_mean
@@ -156,7 +290,7 @@ class LowRankFactorOutcome:
             scale=self.noise_scale,
             size=(context.dimensions.n_units, context.dimensions.n_periods),
         )
-        return ComponentDraw(
+        return Draw(
             signal + errors,
             {
                 "kind": "low_rank_factor",
@@ -171,7 +305,7 @@ class LowRankFactorOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class UnitTrendOutcome:
+class UnitTrend(Outcome):
     """Generate unit-specific linear trends."""
 
     scale: float = 1.0
@@ -180,21 +314,19 @@ class UnitTrendOutcome:
     def __post_init__(self) -> None:
         _finite_nonnegative("scale", self.scale)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         slopes = rng.normal(scale=self.scale, size=context.dimensions.n_units)
         time = np.arange(context.dimensions.n_periods, dtype=float)
         if self.center_time:
             time -= time.mean()
-        return ComponentDraw(
+        return Draw(
             slopes[:, None] * time,
             {"kind": "unit_trend", "slopes": slopes, "time_scores": time},
         )
 
 
 @dataclass(frozen=True, slots=True)
-class UnitPositionOutcome:
+class UnitPosition(Outcome):
     """Generate unit levels around a linear position-dependent mean."""
 
     location_start: float = 0.0
@@ -206,9 +338,7 @@ class UnitPositionOutcome:
             raise ValueError("locations must be finite")
         _finite_nonnegative("scale", self.scale)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         means = np.linspace(
             self.location_start,
             self.location_stop,
@@ -221,7 +351,7 @@ class UnitPositionOutcome:
             levels[:, None],
             (context.dimensions.n_units, context.dimensions.n_periods),
         )
-        return ComponentDraw(
+        return Draw(
             values,
             {
                 "kind": "unit_position",
@@ -232,7 +362,7 @@ class UnitPositionOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class PeriodicTimeOutcome:
+class PeriodicTime(Outcome):
     """Repeat a fixed finite time-effect pattern across the panel."""
 
     pattern: Sequence[float] = (-0.1, 0.1, 0.0, 0.0, 0.1, 0.5, 0.5)
@@ -246,9 +376,7 @@ class PeriodicTimeOutcome:
             raise ValueError("scale must be finite")
         object.__setattr__(self, "pattern", pattern)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         del rng
         repeated = np.resize(
             np.asarray(self.pattern, dtype=float), context.dimensions.n_periods
@@ -257,14 +385,14 @@ class PeriodicTimeOutcome:
         values = np.broadcast_to(
             repeated, (context.dimensions.n_units, context.dimensions.n_periods)
         )
-        return ComponentDraw(
+        return Draw(
             values,
             {"kind": "periodic_time", "time_effects": repeated},
         )
 
 
 @dataclass(frozen=True, slots=True)
-class ARMAErrorOutcome:
+class ARMA(Outcome):
     """Generate independent unit-level ARMA error paths."""
 
     ar_coefficients: Sequence[float] = (0.7,)
@@ -283,9 +411,7 @@ class ARMAErrorOutcome:
         object.__setattr__(self, "ar_coefficients", ar)
         object.__setattr__(self, "ma_coefficients", ma)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         ar = np.asarray(self.ar_coefficients, dtype=float)
         ma = np.asarray(self.ma_coefficients, dtype=float)
         total = context.dimensions.n_periods + self.burn_in
@@ -303,7 +429,7 @@ class ARMAErrorOutcome:
                 if period >= lag:
                     paths[:, period] += coefficient * innovations[:, period - lag]
         values = paths[:, self.burn_in :]
-        return ComponentDraw(
+        return Draw(
             values,
             {
                 "kind": "arma_error",
@@ -315,7 +441,7 @@ class ARMAErrorOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class RandomARMAErrorOutcome:
+class RandomARMA(Outcome):
     """Draw one stationary ARMA specification shared by all unit paths."""
 
     max_ar_order: int = 2
@@ -333,9 +459,7 @@ class RandomARMAErrorOutcome:
         if self.burn_in < 0:
             raise ValueError("burn_in must be nonnegative")
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         ar_order = int(rng.integers(1, self.max_ar_order + 1))
         ma_order = int(rng.integers(1, self.max_ma_order + 1))
         for _ in range(10_000):
@@ -347,13 +471,13 @@ class RandomARMAErrorOutcome:
                 "could not draw stationary AR coefficients within 10,000 attempts"
             )
         ma = rng.uniform(-self.ma_bound, self.ma_bound, ma_order)
-        draw = ARMAErrorOutcome(
+        draw = ARMA(
             tuple(ar),
             tuple(ma),
             innovation_scale=self.innovation_scale,
             burn_in=self.burn_in,
         ).generate(context, rng)
-        return ComponentDraw(
+        return Draw(
             draw.values,
             {
                 **dict(draw.metadata),
@@ -365,7 +489,7 @@ class RandomARMAErrorOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class ClusteredTrendOutcome:
+class ClusteredTrend(Outcome):
     """Generate latent groups whose members share a linear time slope."""
 
     n_clusters: int = 5
@@ -382,9 +506,7 @@ class ClusteredTrendOutcome:
         if self.center_distribution not in {"normal", "uniform"}:
             raise ValueError("center_distribution must be 'normal' or 'uniform'")
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         clusters = rng.integers(0, self.n_clusters, size=context.dimensions.n_units)
         if self.center_distribution == "normal":
             slopes = rng.normal(scale=self.slope_scale, size=self.n_clusters)
@@ -399,7 +521,7 @@ class ClusteredTrendOutcome:
         if self.center_time:
             time -= time.mean()
         values = unit_slopes[:, None] * time
-        return ComponentDraw(
+        return Draw(
             values,
             {
                 "kind": "clustered_trend",
@@ -411,7 +533,7 @@ class ClusteredTrendOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class LatentSelectionOutcome:
+class LatentSelection(Outcome):
     """Outcome law from the ATT-DML latent-selection factor experiment."""
 
     stable: bool = False
@@ -424,11 +546,9 @@ class LatentSelectionOutcome:
         if not np.isfinite(lower) or not np.isfinite(upper) or lower > upper:
             raise ValueError("trend_loading_bounds must be finite and ordered")
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         if context.unobservables.shape[1] < 1:
-            raise ValueError("LatentSelectionOutcome requires one latent feature")
+            raise ValueError("LatentSelection requires one latent feature")
         latent = context.unobservables[:, 0]
         time = np.arange(1, context.dimensions.n_periods + 1, dtype=float)
         if self.stable:
@@ -442,7 +562,7 @@ class LatentSelectionOutcome:
             scale=self.noise_scale,
             size=(context.dimensions.n_units, context.dimensions.n_periods),
         )
-        return ComponentDraw(
+        return Draw(
             signal + errors,
             {
                 "kind": "latent_selection",

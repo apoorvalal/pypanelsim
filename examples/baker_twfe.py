@@ -10,18 +10,18 @@ import numpy as np
 import pandas as pd
 import pyfixest as pf
 
-from pypanelsim import core, designs
+from pypanelsim import Panel, designs
 
 
 def baker_frame(
-    panel: core.PanelDataset,
-    config: designs.BakerPanelConfig,
+    panel: Panel,
+    config: designs.BakerConfig,
 ) -> pd.DataFrame:
     """Convert a Baker panel to PyFixest's long-form cohort convention."""
 
     n_units, n_periods = panel.shape
     adoption_period = panel.adoption_times
-    frame = pd.DataFrame(dict(panel.as_long_dict()))
+    frame = panel.to_pandas(include_truth=True)
     frame["state"] = frame["state"].astype(np.int64)
     frame["cohort_period"] = np.repeat(adoption_period, n_periods)
     frame["cohort_year"] = frame["cohort_period"] + config.start_year
@@ -123,8 +123,8 @@ def _saturated_results(
 
 
 def fit_baker_event_studies(
-    panel: core.PanelDataset,
-    config: designs.BakerPanelConfig,
+    panel: Panel,
+    config: designs.BakerConfig,
     *,
     window: int = 5,
 ) -> dict[str, object]:
@@ -250,8 +250,8 @@ def render_baker_event_study(
 
     if output is None:
         output = Path(__file__).with_name("baker_twfe_event_study.png")
-    config = designs.BakerPanelConfig()
-    panel = designs.baker(config=config, seed=seed)
+    config = designs.BakerConfig()
+    panel = designs.baker(config=config).simulate(seed=seed)
     estimates = fit_baker_event_studies(panel, config)
 
     figure, _ = plot_baker_event_studies(estimates)

@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from pypanelsim import PanelDataset
+from pypanelsim import Panel
 
 
-def make_staggered_panel() -> PanelDataset:
+def make_staggered_panel() -> Panel:
     treatment = np.zeros((5, 6))
     treatment[:2, 2:] = 1.0
     treatment[2:5, 4:] = 1.0
@@ -12,7 +12,7 @@ def make_staggered_panel() -> PanelDataset:
     surface[:2, 2:] = np.array([1.0, 2.0, 3.0, 4.0])
     surface[2:5, 4:] = np.array([10.0, 20.0])
     effect = surface * treatment
-    return PanelDataset(
+    return Panel(
         outcome=effect,
         treatment=treatment,
         untreated_outcome=np.zeros_like(treatment),
@@ -27,8 +27,8 @@ def make_staggered_panel() -> PanelDataset:
 def test_effect_surface_and_annotations_are_explicit_opt_in_columns() -> None:
     panel = make_staggered_panel()
 
-    assert "effect_surface" not in panel.as_long_dict()
-    expanded = panel.as_long_dict(include_effect_surface=True, include_annotations=True)
+    assert "effect_surface" not in panel.to_dict()
+    expanded = panel.to_dict(include_truth=True, include_annotations=True)
     assert "effect_surface" in expanded
     np.testing.assert_array_equal(expanded["group"][:6], ["a"] * 6)
     np.testing.assert_array_equal(expanded["calendar_year"][:6], range(2000, 2006))
@@ -38,7 +38,7 @@ def test_effect_surface_and_annotations_are_explicit_opt_in_columns() -> None:
 def test_dataset_rejects_effect_surface_that_disagrees_with_realized_effect() -> None:
     treatment = np.array([[0.0, 1.0]])
     with pytest.raises(ValueError, match="effect_surface times treatment"):
-        PanelDataset(
+        Panel(
             outcome=np.array([[0.0, 1.0]]),
             treatment=treatment,
             untreated_outcome=np.zeros((1, 2)),
@@ -77,7 +77,7 @@ def test_truth_rejects_nonabsorbing_or_never_treated_panels() -> None:
         (np.array([[0.0, 1.0, 0.0]]), "absorbing"),
         (np.zeros((2, 3)), "treated cohort"),
     ):
-        panel = PanelDataset(
+        panel = Panel(
             outcome=np.zeros_like(treatment),
             treatment=treatment,
             untreated_outcome=np.zeros_like(treatment),

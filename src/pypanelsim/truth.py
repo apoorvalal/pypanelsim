@@ -10,7 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 if TYPE_CHECKING:
-    from .data import PanelDataset
+    from .data import Panel
 
 
 def _frozen_columns(**columns: Any) -> MappingProxyType[str, NDArray[Any]]:
@@ -25,14 +25,14 @@ def _frozen_columns(**columns: Any) -> MappingProxyType[str, NDArray[Any]]:
 
 @dataclass(frozen=True, slots=True)
 class PanelTruth:
-    """Causal truth derived from one immutable :class:`PanelDataset`.
+    """Causal truth derived from one immutable :class:`Panel`.
 
     The summaries use the realized adoption schedule. They do not impose an
     estimator or extrapolate effects beyond cohort-period cells supported by
     the simulated panel.
     """
 
-    panel: PanelDataset
+    panel: Panel
 
     def _cohorts(self) -> NDArray[np.int64]:
         if not self.panel.is_absorbing:

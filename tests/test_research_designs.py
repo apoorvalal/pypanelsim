@@ -1,13 +1,13 @@
 import numpy as np
 import pytest
 
-import pypanelsim as pps
+from pypanelsim import core, designs
 
 
-@pytest.mark.parametrize("name", pps.available_lepskii_designs())
+@pytest.mark.parametrize("name", designs.available_lepskii_designs())
 def test_every_lepskii_design_simulates_and_exposes_supported_truth(name: str) -> None:
-    config = pps.LepskiiPanelConfig(n_units=200)
-    panel = pps.lepskii_design(name, config=config).simulate(seed=9)
+    config = designs.LepskiiConfig(n_units=200)
+    panel = designs.lepskii(name, config=config).simulate(seed=9)
     truth = panel.truth.event_study(event_times=range(-5, 13))
 
     assert panel.shape == (200, 36)
@@ -17,35 +17,35 @@ def test_every_lepskii_design_simulates_and_exposes_supported_truth(name: str) -
 
 
 def test_lepskii_profiles_reproduce_key_draft_shapes() -> None:
-    config = pps.LepskiiPanelConfig(n_units=200)
-    constant = pps.lepskii_profiles("complete_homogeneity", config=config)
-    signed = pps.lepskii_profiles("no_pool_signed_paths", config=config)
+    config = designs.LepskiiConfig(n_units=200)
+    constant = designs.lepskii_profiles("complete_homogeneity", config=config)
+    signed = designs.lepskii_profiles("no_pool_signed_paths", config=config)
 
     np.testing.assert_allclose(constant[8], 1.4)
     assert signed[8][-1] > 1.0
     assert signed[10][-1] < -1.0
 
 
-@pytest.mark.parametrize("name", pps.available_att_dml_designs())
+@pytest.mark.parametrize("name", designs.available_att_dml_designs())
 def test_every_att_dml_design_simulates(name: str) -> None:
     if name.startswith("conditional"):
-        config = pps.ATTDMConditionalConfig(
+        config = designs.ATTDMConditionalConfig(
             n_units=120,
             n_features=10,
             n_active=3,
             trend_strength=2.0,
         )
     elif name.startswith("latent"):
-        config = pps.ATTDMLatentConfig(n_units=120, n_periods=7)
+        config = designs.ATTDMLatentConfig(n_units=120, n_periods=7)
     else:
-        config = pps.ATTDMClusteredConfig(
+        config = designs.ATTDMClusteredConfig(
             n_units=40,
             n_periods=20,
             n_treated=8,
             adoption_period=12,
             n_clusters=5,
         )
-    panel = pps.att_dml_design(name, config=config).simulate(seed=10)
+    panel = designs.att_dml(name, config=config).simulate(seed=10)
 
     assert np.all(np.isfinite(panel.outcome))
     assert panel.is_absorbing
@@ -61,24 +61,24 @@ def test_every_att_dml_design_simulates(name: str) -> None:
 
 
 def test_att_dml_baseline_discrepancy_is_an_explicit_switch() -> None:
-    code_law = pps.ATTDMConditionalConfig(
+    code_law = designs.ATTDMConditionalConfig(
         n_units=200,
         n_features=10,
         n_active=3,
         treated_baseline_shift=False,
     )
-    manuscript_law = pps.ATTDMConditionalConfig(
+    manuscript_law = designs.ATTDMConditionalConfig(
         n_units=200,
         n_features=10,
         n_active=3,
         treated_baseline_shift=True,
     )
-    code_panel = pps.att_dml_design(
+    code_panel = designs.att_dml(
         "conditional_parallel_trends", config=code_law
-    ).simulate(streams=pps.SimulationSeeds.from_seed(21))
-    manuscript_panel = pps.att_dml_design(
+    ).simulate(streams=core.RandomStreams.from_seed(21))
+    manuscript_panel = designs.att_dml(
         "conditional_parallel_trends", config=manuscript_law
-    ).simulate(streams=pps.SimulationSeeds.from_seed(21))
+    ).simulate(streams=core.RandomStreams.from_seed(21))
 
     assert code_panel.metadata["outcome"]["treated_baseline_shift"] is False
     assert manuscript_panel.metadata["outcome"]["treated_baseline_shift"] is True
@@ -88,11 +88,11 @@ def test_att_dml_baseline_discrepancy_is_an_explicit_switch() -> None:
     )
 
 
-@pytest.mark.parametrize("name", pps.available_anscombe_designs())
+@pytest.mark.parametrize("name", designs.available_anscombe_designs())
 def test_every_regression_compression_anscombe_design_simulates(name: str) -> None:
-    panel = pps.anscombe_design(
-        name, config=pps.AnscombePanelConfig(n_units=80)
-    ).simulate(seed=12)
+    panel = designs.anscombe(name, config=designs.AnscombeConfig(n_units=80)).simulate(
+        seed=12
+    )
 
     assert panel.shape == (80, 20)
     if name in {"zero", "time", "cohort_time"}:
@@ -100,13 +100,15 @@ def test_every_regression_compression_anscombe_design_simulates(name: str) -> No
 
 
 def test_regression_compression_main_design_and_gsynth_composite() -> None:
-    compression = pps.regression_compression_design(
-        config=pps.RegressionCompressionConfig(
+    compression = designs.regression_compression(
+        config=designs.RegressionCompressionConfig(
             n_units=80, n_periods=20, adoption_period=10, n_treated=30
         )
     ).simulate(seed=13)
-    composite = pps.gsynth_composite_design(
-        config=pps.GSynthCompositeConfig(n_control=40, n_treated=10, n_pre=10, n_post=5)
+    composite = designs.gsynth_composite(
+        config=designs.GSynthCompositeConfig(
+            n_control=40, n_treated=10, n_pre=10, n_post=5
+        )
     ).simulate(seed=14)
 
     assert compression.metadata["outcome"]["kind"] == "sum_outcome"
@@ -119,26 +121,22 @@ def test_regression_compression_main_design_and_gsynth_composite() -> None:
 
 
 def test_one_draw_research_convenience_functions() -> None:
-    assert pps.lepskii(
-        "complete_homogeneity",
-        config=pps.LepskiiPanelConfig(n_units=200),
-        seed=1,
-    ).shape == (200, 36)
-    assert pps.att_dml(
-        "latent_parallel",
-        config=pps.ATTDMLatentConfig(n_units=50),
-        seed=1,
-    ).shape == (50, 7)
-    assert pps.regression_compression(
-        config=pps.RegressionCompressionConfig(
+    assert designs.lepskii(
+        "complete_homogeneity", config=designs.LepskiiConfig(n_units=200)
+    ).simulate(seed=1).shape == (200, 36)
+    assert designs.att_dml(
+        "latent_parallel", config=designs.ATTDMLatentConfig(n_units=50)
+    ).simulate(seed=1).shape == (50, 7)
+    assert designs.regression_compression(
+        config=designs.RegressionCompressionConfig(
             n_units=50, n_periods=10, adoption_period=5, n_treated=20
-        ),
-        seed=1,
-    ).shape == (50, 10)
-    assert pps.anscombe(
-        "zero", config=pps.AnscombePanelConfig(n_units=40), seed=1
+        )
+    ).simulate(seed=1).shape == (50, 10)
+    assert designs.anscombe("zero", config=designs.AnscombeConfig(n_units=40)).simulate(
+        seed=1
     ).shape == (40, 20)
-    assert pps.gsynth_composite(
-        config=pps.GSynthCompositeConfig(n_control=20, n_treated=5, n_pre=8, n_post=3),
-        seed=1,
-    ).shape == (25, 11)
+    assert designs.gsynth_composite(
+        config=designs.GSynthCompositeConfig(
+            n_control=20, n_treated=5, n_pre=8, n_post=3
+        )
+    ).simulate(seed=1).shape == (25, 11)

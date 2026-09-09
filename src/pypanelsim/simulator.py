@@ -3,82 +3,28 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from numbers import Real
 from typing import Any
 
 import numpy as np
 
-from .components import (
+from .assignments import NeverTreated
+from .core import (
     AssignmentContext,
     AssignmentModel,
-    CallableEffect,
-    EffectCallable,
+    Dimensions,
     EffectModel,
     OutcomeModel,
-    PanelDimensions,
+    RandomStreams,
     SimulationContext,
     TimeFeatureModel,
     UnitFeatureModel,
+    resolve_rng,
 )
-from .data import FloatMatrix, PanelDataset
-
-SeedInput = int | np.random.SeedSequence | None
-
-
-def resolve_rng(
-    *,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> np.random.Generator:
-    """Return one explicit NumPy generator and reject ambiguous RNG input."""
-
-    if seed is not None and rng is not None:
-        raise ValueError("provide seed or rng, not both")
-    if rng is not None:
-        if not isinstance(rng, np.random.Generator):
-            raise TypeError("rng must be a numpy.random.Generator")
-        return rng
-    return np.random.default_rng(seed)
-
-
-@dataclass(frozen=True, slots=True)
-class SimulationSeeds:
-    """Named component seeds for stable, independently editable DGP streams.
-
-    Use :meth:`from_seed` to spawn all five streams from one root seed. This
-    opt-in contract prevents a new outcome component from changing assignment
-    or feature draws. Plain ``simulate(seed=...)`` keeps the legacy shared
-    stream for exact backward compatibility.
-    """
-
-    features: SeedInput = None
-    assignment: SeedInput = None
-    time_features: SeedInput = None
-    outcome: SeedInput = None
-    effect: SeedInput = None
-
-    @classmethod
-    def from_seed(cls, seed: int | np.random.SeedSequence) -> SimulationSeeds:
-        """Spawn reproducible named streams from one root seed."""
-
-        sequence = (
-            seed
-            if isinstance(seed, np.random.SeedSequence)
-            else np.random.SeedSequence(seed)
-        )
-        children = sequence.spawn(5)
-        return cls(*children)
-
-    def generators(self) -> Mapping[str, np.random.Generator]:
-        """Return a fresh generator for each named component."""
-
-        return {
-            "features": np.random.default_rng(self.features),
-            "assignment": np.random.default_rng(self.assignment),
-            "time_features": np.random.default_rng(self.time_features),
-            "outcome": np.random.default_rng(self.outcome),
-            "effect": np.random.default_rng(self.effect),
-        }
+from .data import FloatMatrix, Panel
+from .effects import CallableEffect, Constant, EffectCallable
+from .outcomes import CallableOutcomeModel, OutcomeCallable, TwoWayFixedEffects
 
 
 def _merge_annotations(
@@ -97,7 +43,7 @@ def _merge_annotations(
 def _component_matrix(
     values: FloatMatrix,
     *,
-    dimensions: PanelDimensions,
+    dimensions: Dimensions,
     name: str,
 ) -> FloatMatrix:
     array = np.asarray(values, dtype=float)
@@ -123,46 +69,94 @@ def _component_feature_matrix(
     return array
 
 
-@dataclass(frozen=True, slots=True)
-class PanelSimulator:
-    """Compose assignment, untreated outcomes, and treatment effects."""
+@dataclass(frozen=True, slots=True, kw_only=True, repr=False, eq=False)
+class Design:
+    """A reusable panel simulation specification.
 
-    name: str
-    dimensions: PanelDimensions
-    assignment: AssignmentModel
-    outcome_model: OutcomeModel
-    effect_model: EffectModel | EffectCallable
-    feature_model: UnitFeatureModel | None = None
-    time_feature_model: TimeFeatureModel | None = None
+    An outcome function accepts ``(context, rng)``. An effect can be a model,
+    a number, or a function of ``context``. Seeds belong to ``simulate`` and
+    ``replicates``, so the same design can be drawn repeatedly.
+    """
+
+    n_units: int
+    n_periods: int
+    assignment: AssignmentModel = field(default_factory=NeverTreated)
+    outcome: OutcomeModel | OutcomeCallable = field(
+        default_factory=lambda: TwoWayFixedEffects(noise_scale=1.0)
+    )
+    effect: EffectModel | EffectCallable | float = 0.0
+    name: str = "custom"
+    features: UnitFeatureModel | None = None
+    time_features: TimeFeatureModel | None = None
     unit_ids: Sequence[Any] | None = None
     time_ids: Sequence[Any] | None = None
     unit_annotations: Mapping[str, Any] = field(default_factory=dict)
     time_annotations: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        Dimensions(self.n_units, self.n_periods)
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("name must be a non-empty string")
-        if not isinstance(self.effect_model, EffectModel):
-            if not callable(self.effect_model):
-                raise TypeError("effect_model must satisfy EffectModel or be callable")
+        if not callable(getattr(self.assignment, "assign", None)):
+            raise TypeError("assignment must have an assign(context, rng) method")
+        if not callable(getattr(self.outcome, "generate", None)):
+            if not callable(self.outcome):
+                raise TypeError(
+                    "outcome must be a model or a function of (context, rng)"
+                )
+            object.__setattr__(self, "outcome", CallableOutcomeModel(self.outcome))
+        if isinstance(self.effect, Real) and not isinstance(self.effect, bool):
+            object.__setattr__(self, "effect", Constant(float(self.effect)))
+        if not isinstance(self.effect, EffectModel):
+            if not callable(self.effect):
+                raise TypeError(
+                    "effect must be a model, a number, or a function of context"
+                )
             object.__setattr__(
                 self,
-                "effect_model",
-                CallableEffect(self.effect_model),
+                "effect",
+                CallableEffect(self.effect),
             )
+        for name in ("features", "time_features"):
+            model = getattr(self, name)
+            if model is not None and not callable(getattr(model, "generate", None)):
+                raise TypeError(f"{name} must have a generate(dimensions, rng) method")
+
+    @property
+    def dimensions(self) -> Dimensions:
+        """Dimensions supplied to custom components."""
+
+        return Dimensions(self.n_units, self.n_periods)
+
+    def replace(self, **changes: Any) -> Design:
+        """Return a new design with selected fields changed.
+
+        For example, ``design.replace(effect=2.0)`` changes only the treatment
+        effect. Use ``dataclasses.replace`` for fields in nested models.
+        """
+
+        return replace(self, **changes)
+
+    def __repr__(self) -> str:
+        return (
+            f"Design(name={self.name!r}, n_units={self.n_units}, "
+            f"n_periods={self.n_periods}, assignment={type(self.assignment).__name__}, "
+            f"outcome={type(self.outcome).__name__}, "
+            f"effect={type(self.effect).__name__})"
+        )
 
     def simulate(
         self,
         *,
         seed: int | np.random.SeedSequence | None = None,
         rng: np.random.Generator | None = None,
-        streams: SimulationSeeds | None = None,
-    ) -> PanelDataset:
+        streams: RandomStreams | None = None,
+    ) -> Panel:
         """Draw one panel using an explicit seed or generator."""
 
         if streams is not None and (seed is not None or rng is not None):
             raise ValueError("provide seed, rng, or streams, not more than one")
-        if streams is None:
+        if streams is None and rng is not None:
             generator = resolve_rng(seed=seed, rng=rng)
             generators = {
                 name: generator
@@ -175,14 +169,18 @@ class PanelSimulator:
                 )
             }
         else:
+            if streams is None:
+                streams = RandomStreams.from_seed(seed)
+            if not isinstance(streams, RandomStreams):
+                raise TypeError("streams must be core.RandomStreams")
             generators = streams.generators()
-        if self.feature_model is None:
+        if self.features is None:
             assignment_context = AssignmentContext(self.dimensions)
             feature_metadata = None
             estimator_observables = assignment_context.observables
             feature_unit_annotations: Mapping[str, Any] = {}
         else:
-            feature_draw = self.feature_model.generate(
+            feature_draw = self.features.generate(
                 self.dimensions, generators["features"]
             )
             assignment_context = AssignmentContext(
@@ -192,7 +190,7 @@ class PanelSimulator:
                 feature_draw.metadata,
             )
             feature_metadata = {
-                "model": type(self.feature_model).__name__,
+                "model": type(self.features).__name__,
                 **dict(feature_draw.metadata),
                 "unobservables": assignment_context.unobservables,
             }
@@ -214,10 +212,10 @@ class PanelSimulator:
             dimensions=self.dimensions,
             name="assignment",
         )
-        if self.time_feature_model is None:
+        if self.time_features is None:
             time_feature_draw = None
         else:
-            time_feature_draw = self.time_feature_model.generate(
+            time_feature_draw = self.time_features.generate(
                 self.dimensions, generators["time_features"]
             )
         context = SimulationContext(
@@ -233,13 +231,13 @@ class PanelSimulator:
                 {} if time_feature_draw is None else time_feature_draw.metadata
             ),
         )
-        outcome_draw = self.outcome_model.generate(context, generators["outcome"])
+        outcome_draw = self.outcome.generate(context, generators["outcome"])
         untreated = _component_matrix(
             outcome_draw.values,
             dimensions=self.dimensions,
             name="untreated outcome",
         )
-        effect_draw = self.effect_model.generate(context, generators["effect"])
+        effect_draw = self.effect.generate(context, generators["effect"])
         effect = _component_matrix(
             effect_draw.values,
             dimensions=self.dimensions,
@@ -270,11 +268,11 @@ class PanelSimulator:
                 **dict(assignment_draw.metadata),
             },
             "outcome": {
-                "model": type(self.outcome_model).__name__,
+                "model": type(self.outcome).__name__,
                 **dict(outcome_draw.metadata),
             },
             "effect": {
-                "model": type(self.effect_model).__name__,
+                "model": type(self.effect).__name__,
                 **dict(effect_draw.metadata),
             },
         }
@@ -282,7 +280,7 @@ class PanelSimulator:
             metadata["features"] = feature_metadata
         if time_feature_draw is not None:
             metadata["time_features"] = {
-                "model": type(self.time_feature_model).__name__,
+                "model": type(self.time_features).__name__,
                 **dict(time_feature_draw.metadata),
                 "values": context.time_features,
             }
@@ -290,25 +288,18 @@ class PanelSimulator:
         observable_names = assignment_context.feature_metadata.get(
             "observable_names", None
         )
-        if (
-            self.feature_model is not None
-            and feature_draw.estimator_observables is not None
-        ):
+        if self.features is not None and feature_draw.estimator_observables is not None:
             observable_names = assignment_context.feature_metadata.get(
                 "estimator_observable_names", observable_names
             )
-        adoption_times = np.full(
-            self.dimensions.n_units, self.dimensions.n_periods, dtype=np.int64
-        )
         ever_treated = np.any(treatment == 1.0, axis=1)
+        assignment_annotations: dict[str, Any] = {"ever_treated": ever_treated}
         if np.all(np.diff(treatment, axis=1) >= 0.0):
+            adoption_times = np.full(self.n_units, self.n_periods, dtype=np.int64)
             adoption_times[ever_treated] = np.argmax(
                 treatment[ever_treated] == 1.0, axis=1
             )
-        assignment_annotations: dict[str, Any] = {
-            "ever_treated": ever_treated,
-            "adoption_period": adoption_times,
-        }
+            assignment_annotations["adoption_period"] = adoption_times
         if "assigned_categories" in assignment_draw.metadata:
             assignment_annotations["assignment_category"] = assignment_draw.metadata[
                 "assigned_categories"
@@ -325,7 +316,7 @@ class PanelSimulator:
             self.time_annotations,
             time_feature_annotations,
         )
-        return PanelDataset(
+        return Panel(
             outcome=untreated + effect,
             treatment=treatment,
             untreated_outcome=untreated,
@@ -341,20 +332,25 @@ class PanelSimulator:
             time_annotations=time_annotations,
         )
 
-    def iter_simulations(
+    def replicates(
         self,
-        replications: int,
+        n: int,
         *,
         seed: int | np.random.SeedSequence | None = None,
-    ) -> Iterator[PanelDataset]:
-        """Yield independent replications from spawned NumPy seed sequences."""
+    ) -> Iterator[Panel]:
+        """Yield ``n`` independent panels without storing them all in memory.
 
-        if replications <= 0:
-            raise ValueError("replications must be positive")
+        Reusing a seed repeats the sequence. An input SeedSequence is never
+        advanced. Increasing ``n`` keeps the earlier draws unchanged.
+        """
+
+        from ._validation import integer
+
+        integer("n", n, minimum=1)
         sequence = (
-            seed
+            np.random.SeedSequence(**seed.state)
             if isinstance(seed, np.random.SeedSequence)
             else np.random.SeedSequence(seed)
         )
-        for child in sequence.spawn(replications):
-            yield self.simulate(seed=child)
+        for _ in range(n):
+            yield self.simulate(seed=sequence.spawn(1)[0])

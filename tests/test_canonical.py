@@ -1,25 +1,25 @@
 import numpy as np
 import pytest
 
-import pypanelsim as pps
+from pypanelsim import designs
 
-SMALL = pps.CanonicalPanelConfig(n_control=12, n_treated=4, n_pre=8, n_post=3)
+SMALL = designs.CanonicalConfig(n_control=12, n_treated=4, n_pre=8, n_post=3)
 
 
 @pytest.mark.parametrize(
     "generator, kwargs",
     [
-        (pps.classic_factor, {"overlap": 1.0}),
-        (pps.weak_factor, {"overlap": 1.0}),
-        (pps.synthetic_control, {"active_share": 0.25}),
-        (pps.factor_synthetic, {"overlap": 1.0}),
-        (pps.time_series, {"coefficient": 0.9, "integrated": False}),
-        (pps.time_series, {"coefficient": 0.2, "integrated": True}),
-        (pps.mixed_factor, {"overlap": 1.0}),
+        (designs.classic_factor, {"overlap": 1.0}),
+        (designs.weak_factor, {"overlap": 1.0}),
+        (designs.synthetic_control, {"active_share": 0.25}),
+        (designs.factor_synthetic, {"overlap": 1.0}),
+        (designs.time_series, {"coefficient": 0.9, "integrated": False}),
+        (designs.time_series, {"coefficient": 0.2, "integrated": True}),
+        (designs.mixed_factor, {"overlap": 1.0}),
     ],
 )
 def test_canonical_panel_contract(generator, kwargs) -> None:
-    panel = generator(config=SMALL, seed=101, **kwargs)
+    panel = generator(config=SMALL, **kwargs).simulate(seed=101)
 
     assert panel.shape == (16, 11)
     np.testing.assert_allclose(
@@ -37,25 +37,26 @@ def test_canonical_panel_contract(generator, kwargs) -> None:
 @pytest.mark.parametrize(
     "generator, kwargs",
     [
-        (pps.classic_factor, {}),
-        (pps.weak_factor, {}),
-        (pps.synthetic_control, {}),
-        (pps.factor_synthetic, {}),
-        (pps.time_series, {}),
-        (pps.mixed_factor, {}),
+        (designs.classic_factor, {}),
+        (designs.weak_factor, {}),
+        (designs.synthetic_control, {}),
+        (designs.factor_synthetic, {}),
+        (designs.time_series, {}),
+        (designs.mixed_factor, {}),
     ],
 )
 def test_canonical_seed_reproduces_complete_draw(generator, kwargs) -> None:
-    first = generator(config=SMALL, seed=202, **kwargs)
-    second = generator(config=SMALL, seed=202, **kwargs)
-    third = generator(config=SMALL, seed=203, **kwargs)
+    design = generator(config=SMALL, **kwargs)
+    first = design.simulate(seed=202)
+    second = design.simulate(seed=202)
+    third = design.simulate(seed=203)
 
     np.testing.assert_array_equal(first.outcome, second.outcome)
     assert not np.array_equal(first.outcome, third.outcome)
 
 
 def test_registry_exposes_all_canonical_designs() -> None:
-    assert pps.available_canonical_designs() == (
+    assert designs.available_canonical_designs() == (
         "classic_factor",
         "factor_synthetic",
         "mixed_factor",
@@ -63,14 +64,16 @@ def test_registry_exposes_all_canonical_designs() -> None:
         "time_series",
         "weak_factor",
     )
-    panel = pps.make_canonical("classic_factor", overlap=1.0, config=SMALL).simulate(
-        seed=1
-    )
+    panel = designs.make_canonical(
+        "classic_factor", overlap=1.0, config=SMALL
+    ).simulate(seed=1)
     assert panel.name == "classic_factor"
 
 
 def test_sparse_donor_weights_are_aligned_with_panel_units() -> None:
-    panel = pps.synthetic_control(active_share=0.25, config=SMALL, seed=303)
+    panel = designs.synthetic_control(active_share=0.25, config=SMALL).simulate(
+        seed=303
+    )
     metadata = panel.metadata["outcome"]
     weights = metadata["donor_weights"]
     control_weights = metadata["control_donor_weights"]
@@ -85,12 +88,12 @@ def test_sparse_donor_weights_are_aligned_with_panel_units() -> None:
 
 
 def test_integrated_process_accumulates_stationary_increments() -> None:
-    stationary = pps.time_series(
-        coefficient=0.2, integrated=False, config=SMALL, seed=404
-    )
-    integrated = pps.time_series(
-        coefficient=0.2, integrated=True, config=SMALL, seed=404
-    )
+    stationary = designs.time_series(
+        coefficient=0.2, integrated=False, config=SMALL
+    ).simulate(seed=404)
+    integrated = designs.time_series(
+        coefficient=0.2, integrated=True, config=SMALL
+    ).simulate(seed=404)
 
     np.testing.assert_allclose(
         np.diff(integrated.metadata["outcome"]["process"], axis=1),
@@ -99,7 +102,7 @@ def test_integrated_process_accumulates_stationary_increments() -> None:
 
 
 def test_weak_factors_use_r_sample_standard_deviation() -> None:
-    panel = pps.weak_factor(config=SMALL, seed=405)
+    panel = designs.weak_factor(config=SMALL).simulate(seed=405)
     factors = panel.metadata["outcome"]["factors"]
     np.testing.assert_allclose(
         factors.std(axis=1, ddof=1), np.full(10, 0.2), atol=1e-12
@@ -107,11 +110,11 @@ def test_weak_factors_use_r_sample_standard_deviation() -> None:
 
 
 def test_stationary_treated_mean_uses_innovation_mean() -> None:
-    config = pps.CanonicalPanelConfig(
-        n_control=200, n_treated=200, n_pre=190, n_post=10
-    )
+    config = designs.CanonicalConfig(n_control=200, n_treated=200, n_pre=190, n_post=10)
     coefficient = 0.5
-    panel = pps.time_series(coefficient=coefficient, config=config, seed=406)
+    panel = designs.time_series(coefficient=coefficient, config=config).simulate(
+        seed=406
+    )
     process = panel.metadata["outcome"]["process"]
     treated_process = process[config.n_control :, 50:]
     expected = 0.25 / (1.0 - coefficient)
@@ -119,7 +122,7 @@ def test_stationary_treated_mean_uses_innovation_mean() -> None:
 
 
 def test_mixed_factor_has_two_canonical_half_panels() -> None:
-    panel = pps.mixed_factor(config=SMALL, seed=407)
+    panel = designs.mixed_factor(config=SMALL).simulate(seed=407)
     metadata = panel.metadata["outcome"]
     assert metadata["first_group_controls"].size == 4
     assert metadata["second_group_controls"].size == 8
@@ -127,21 +130,19 @@ def test_mixed_factor_has_two_canonical_half_panels() -> None:
     assert metadata["second_group_factors"].shape == (2, SMALL.n_periods)
 
 
-def test_primary_config_and_compatibility_aliases_are_explicit() -> None:
-    assert pps.PanelConfig is pps.CanonicalPanelConfig
-    assert pps.PanelData is pps.PanelDataset
+def test_config_dimensions_match_the_constructed_design() -> None:
+    design = designs.classic_factor(config=SMALL)
+    assert (design.n_units, design.n_periods) == (SMALL.n_units, SMALL.n_periods)
 
 
 def test_invalid_canonical_arguments_fail_with_actionable_messages() -> None:
     with pytest.raises(ValueError, match="active_share"):
-        pps.synthetic_control(active_share=0.0, config=SMALL)
+        designs.synthetic_control(active_share=0.0, config=SMALL).simulate()
     with pytest.raises(ValueError, match="coefficient"):
-        pps.time_series(coefficient=1.0, config=SMALL)
+        designs.time_series(coefficient=1.0, config=SMALL).simulate()
     with pytest.raises(ValueError, match="noise_variance"):
-        pps.ClassicFactorOutcome(noise_variance=-1.0)
+        designs.canonical.ClassicFactorOutcome(noise_variance=-1.0)
     with pytest.raises(ValueError, match="even number"):
-        pps.mixed_factor(
-            config=pps.CanonicalPanelConfig(
-                n_control=10, n_treated=3, n_pre=8, n_post=3
-            )
-        )
+        designs.mixed_factor(
+            config=designs.CanonicalConfig(n_control=10, n_treated=3, n_pre=8, n_post=3)
+        ).simulate()

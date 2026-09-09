@@ -3,12 +3,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import pypanelsim as pps
+from pypanelsim import designs
 
 
 def test_baker_default_design_matches_cohorts_and_dynamic_effects() -> None:
-    config = pps.BakerPanelConfig()
-    panel = pps.baker(config=config, seed=20260821)
+    config = designs.BakerConfig()
+    panel = designs.baker(config=config).simulate(seed=20260821)
 
     assert panel.shape == (1_000, 36)
     assert panel.unit_covariate_names == ("state",)
@@ -34,10 +34,10 @@ def test_baker_default_design_matches_cohorts_and_dynamic_effects() -> None:
 
 
 def test_baker_is_seed_reproducible_and_randomizes_state_cohorts() -> None:
-    config = pps.BakerPanelConfig(n_units=100)
-    first = pps.baker(config=config, seed=7)
-    repeated = pps.baker(config=config, seed=7)
-    other = pps.baker(config=config, seed=8)
+    config = designs.BakerConfig(n_units=100)
+    first = designs.baker(config=config).simulate(seed=7)
+    repeated = designs.baker(config=config).simulate(seed=7)
+    other = designs.baker(config=config).simulate(seed=8)
 
     np.testing.assert_array_equal(first.outcome, repeated.outcome)
     np.testing.assert_array_equal(first.treatment, repeated.treatment)
@@ -63,11 +63,11 @@ def test_baker_config_rejects_invalid_parameters(
     kwargs: dict[str, object], message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        pps.BakerPanelConfig(**kwargs)
+        designs.BakerConfig(**kwargs)
 
 
 def test_baker_design_accepts_custom_panel_and_effect_law() -> None:
-    config = pps.BakerPanelConfig(
+    config = designs.BakerConfig(
         n_units=15,
         start_year=2000,
         end_year=2008,
@@ -77,7 +77,7 @@ def test_baker_design_accepts_custom_panel_and_effect_law() -> None:
         effect_scale=2.0,
         noise_scale=0.0,
     )
-    panel = pps.baker_design(config).simulate(seed=11)
+    panel = designs.baker(config).simulate(seed=11)
 
     assert panel.shape == (15, 9)
     assert panel.is_absorbing

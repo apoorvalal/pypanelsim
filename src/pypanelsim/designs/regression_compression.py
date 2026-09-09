@@ -8,20 +8,11 @@ from types import MappingProxyType
 
 import numpy as np
 
-from ..components import (
-    AdditiveFactorOutcome,
-    BinaryLogitAssignment,
-    CohortEventTimeEffect,
-    ConstantEffect,
-    PanelDimensions,
-    RandomizedSingleCohortAssignment,
-    RandomizedStaggeredAdoption,
-    SumOutcomeModel,
-)
-from ..data import PanelDataset
-from ..outcomes import ARMAErrorOutcome, LowRankFactorOutcome, UnitTrendOutcome
-from ..profiles import EventTimeProfileEffect, RandomUnitEffect, RandomWalkEffect
-from ..simulator import PanelSimulator, SimulationSeeds
+from ..assignments import Logit, RandomCohort, RandomStaggered
+from ..core import Dimensions
+from ..effects import CohortEventTime, Constant, EventTime, RandomUnit, RandomWalk
+from ..outcomes import ARMA, LowRankFactors, Sum, TwoWayFixedEffects, UnitTrend
+from ..simulator import Design
 
 _ANSCOMBE_DESIGNS = MappingProxyType(
     {
@@ -88,12 +79,12 @@ class RegressionCompressionConfig:
             raise ValueError("max_effect must be finite")
 
     @property
-    def dimensions(self) -> PanelDimensions:
-        return PanelDimensions(self.n_units, self.n_periods)
+    def dimensions(self) -> Dimensions:
+        return Dimensions(self.n_units, self.n_periods)
 
 
 @dataclass(frozen=True, slots=True)
-class AnscombePanelConfig:
+class AnscombeConfig:
     """Parameters for the longitudinal Anscombe quartet."""
 
     n_units: int = 1_000
@@ -117,8 +108,8 @@ class AnscombePanelConfig:
                 raise ValueError(f"{name} must be finite and nonnegative")
 
     @property
-    def dimensions(self) -> PanelDimensions:
-        return PanelDimensions(self.n_units, self.n_periods)
+    def dimensions(self) -> Dimensions:
+        return Dimensions(self.n_units, self.n_periods)
 
 
 def _effect_profile(config: RegressionCompressionConfig):
@@ -126,7 +117,7 @@ def _effect_profile(config: RegressionCompressionConfig):
     maximum = config.max_effect
     name = config.effect_profile
     if name == "random_walk":
-        return RandomWalkEffect(maximum)
+        return RandomWalk(maximum)
 
     def profile(event_time: np.ndarray) -> np.ndarray:
         event = np.asarray(event_time, dtype=int)
@@ -152,51 +143,50 @@ def _effect_profile(config: RegressionCompressionConfig):
         return path[np.minimum(event, length - 1)]
 
     bounds = (0.5, 1.5) if config.heterogeneous_effects else None
-    return EventTimeProfileEffect(
+    return EventTime(
         profile,
         unit_multiplier_bounds=bounds,
         name=f"regression_compression_{name}",
     )
 
 
-def regression_compression_design(
+def regression_compression(
     *, config: RegressionCompressionConfig | None = None
-) -> PanelSimulator:
+) -> Design:
     """Build the large-panel TWFE compression benchmark."""
 
     resolved = RegressionCompressionConfig() if config is None else config
     if resolved.n_treated is None:
-        assignment = BinaryLogitAssignment(
+        assignment = Logit(
             adoption_period=resolved.adoption_period,
             intercept=0.0,
             observable_coefficients=(),
             unobservable_coefficients=(),
         )
     else:
-        assignment = RandomizedSingleCohortAssignment(
-            resolved.n_treated, resolved.adoption_period
-        )
+        assignment = RandomCohort(resolved.n_treated, resolved.adoption_period)
     innovation_scale = resolved.error_scale * np.sqrt(1.0 - resolved.error_rho**2)
-    outcome = SumOutcomeModel(
+    outcome = Sum(
         (
-            AdditiveFactorOutcome(
+            TwoWayFixedEffects(
                 resolved.unit_effect_scale,
                 resolved.time_effect_scale,
                 0.0,
             ),
-            UnitTrendOutcome(resolved.unit_trend_scale),
-            ARMAErrorOutcome(
+            UnitTrend(resolved.unit_trend_scale),
+            ARMA(
                 (resolved.error_rho,),
                 innovation_scale=innovation_scale,
             ),
         )
     )
-    return PanelSimulator(
+    return Design(
         name=f"regression_compression_{resolved.effect_profile}",
-        dimensions=resolved.dimensions,
+        n_units=resolved.dimensions.n_units,
+        n_periods=resolved.dimensions.n_periods,
         assignment=assignment,
-        outcome_model=outcome,
-        effect_model=_effect_profile(resolved),
+        outcome=outcome,
+        effect=_effect_profile(resolved),
     )
 
 
@@ -208,31 +198,31 @@ def _indexed_path(path: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
     return profile
 
 
-def anscombe_design(
+def anscombe(
     name: str,
     *,
-    config: AnscombePanelConfig | None = None,
-) -> PanelSimulator:
+    config: AnscombeConfig | None = None,
+) -> Design:
     """Build one member of the longitudinal Anscombe quartet."""
 
     if name not in _ANSCOMBE_DESIGNS:
         available = ", ".join(_ANSCOMBE_DESIGNS)
         raise KeyError(f"unknown Anscombe design {name!r}; available: {available}")
-    resolved = AnscombePanelConfig() if config is None else config
-    outcome = SumOutcomeModel(
+    resolved = AnscombeConfig() if config is None else config
+    outcome = Sum(
         (
-            LowRankFactorOutcome(
+            LowRankFactors(
                 rank=resolved.rank,
                 loading_scale=0.2,
                 factor_scale=0.1,
                 noise_scale=resolved.noise_scale,
                 distribution="uniform",
             ),
-            UnitTrendOutcome(resolved.unit_trend_scale),
+            UnitTrend(resolved.unit_trend_scale),
         )
     )
     if name == "cohort_time":
-        assignment = RandomizedStaggeredAdoption(
+        assignment = RandomStaggered(
             (resolved.first_adoption, resolved.second_adoption),
             (resolved.n_units // 4, resolved.n_units // 4),
         )
@@ -244,51 +234,21 @@ def anscombe_design(
                 -0.75, 0.75, resolved.n_periods - resolved.second_adoption
             ),
         }
-        effect = CohortEventTimeEffect(profiles)
+        effect = CohortEventTime(profiles)
     else:
-        assignment = RandomizedSingleCohortAssignment(
-            resolved.n_units // 2, resolved.first_adoption
-        )
+        assignment = RandomCohort(resolved.n_units // 2, resolved.first_adoption)
         if name == "zero":
-            effect = ConstantEffect(0.0)
+            effect = Constant(0.0)
         elif name == "unit":
-            effect = RandomUnitEffect(0.0, 0.25)
+            effect = RandomUnit(0.0, 0.25)
         else:
             path = np.linspace(-0.5, 0.5, resolved.n_periods - resolved.first_adoption)
-            effect = EventTimeProfileEffect(_indexed_path(path), name="anscombe_time")
-    return PanelSimulator(
+            effect = EventTime(_indexed_path(path), name="anscombe_time")
+    return Design(
         name=f"regression_compression_anscombe_{name}",
-        dimensions=resolved.dimensions,
+        n_units=resolved.dimensions.n_units,
+        n_periods=resolved.dimensions.n_periods,
         assignment=assignment,
-        outcome_model=outcome,
-        effect_model=effect,
-    )
-
-
-def regression_compression(
-    *,
-    config: RegressionCompressionConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-    streams: SimulationSeeds | None = None,
-) -> PanelDataset:
-    """Draw one regression-compression benchmark panel."""
-
-    return regression_compression_design(config=config).simulate(
-        seed=seed, rng=rng, streams=streams
-    )
-
-
-def anscombe(
-    name: str,
-    *,
-    config: AnscombePanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-    streams: SimulationSeeds | None = None,
-) -> PanelDataset:
-    """Draw one longitudinal Anscombe panel."""
-
-    return anscombe_design(name, config=config).simulate(
-        seed=seed, rng=rng, streams=streams
+        outcome=outcome,
+        effect=effect,
     )

@@ -20,8 +20,8 @@ class TreatedCellMean:
         return self
 
 
-panel = designs.classic_factor(overlap=1.0, seed=42)
-estimator = TreatedCellMean().fit(*panel.as_arrays())
+panel = designs.classic_factor(overlap=1.0).simulate(seed=42)
+estimator = TreatedCellMean().fit(*panel.to_arrays())
 
 print(f"Estimator input shape: {panel.shape}")
 print(f"Estimated treated-cell mean: {estimator.estimate_:.3f}")

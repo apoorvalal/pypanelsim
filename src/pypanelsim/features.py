@@ -1,4 +1,4 @@
-"""Reusable observed and latent feature generators."""
+"""Features for panel simulation."""
 
 from __future__ import annotations
 
@@ -7,7 +7,70 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .components import PanelDimensions, UnitFeatureDraw
+from .core import (
+    Dimensions,
+    TimeFeatures,
+    UnitFeatures,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class GaussianUnits:
+    """Draw independent standard-normal observed and latent unit features."""
+
+    n_observables: int = 2
+    n_unobservables: int = 2
+
+    def __post_init__(self) -> None:
+        if self.n_observables < 0:
+            raise ValueError("n_observables must be nonnegative")
+        if self.n_unobservables < 0:
+            raise ValueError("n_unobservables must be nonnegative")
+
+    def generate(
+        self, dimensions: Dimensions, rng: np.random.Generator
+    ) -> UnitFeatures:
+        observables = rng.normal(size=(dimensions.n_units, self.n_observables))
+        unobservables = rng.normal(size=(dimensions.n_units, self.n_unobservables))
+        return UnitFeatures(
+            observables,
+            unobservables,
+            {
+                "kind": "gaussian_unit_features",
+                "observable_names": tuple(
+                    f"x{index + 1}" for index in range(self.n_observables)
+                ),
+                "unobservable_names": tuple(
+                    f"u{index + 1}" for index in range(self.n_unobservables)
+                ),
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class GaussianTime:
+    """Draw independent standard-normal time-varying features."""
+
+    n_features: int = 1
+
+    def __post_init__(self) -> None:
+        if self.n_features < 0:
+            raise ValueError("n_features must be nonnegative")
+
+    def generate(
+        self, dimensions: Dimensions, rng: np.random.Generator
+    ) -> TimeFeatures:
+        values = rng.normal(size=(dimensions.n_periods, self.n_features))
+        return TimeFeatures(
+            values,
+            {
+                "kind": "gaussian_time_features",
+                "feature_names": tuple(
+                    f"v{index + 1}" for index in range(self.n_features)
+                ),
+            },
+        )
+
 
 FeatureTransform = Callable[[np.ndarray], np.ndarray]
 
@@ -30,7 +93,7 @@ def att_dml_nonlinear_basis(features: np.ndarray) -> np.ndarray:
 
 
 @dataclass(frozen=True, slots=True)
-class CorrelatedGaussianFeatures:
+class CorrelatedGaussian:
     """Draw Gaussian covariates with Toeplitz or explicit covariance.
 
     A callable ``transform`` may expand the features used by assignment and
@@ -68,8 +131,8 @@ class CorrelatedGaussianFeatures:
                 raise ValueError("covariance must be positive definite")
 
     def generate(
-        self, dimensions: PanelDimensions, rng: np.random.Generator
-    ) -> UnitFeatureDraw:
+        self, dimensions: Dimensions, rng: np.random.Generator
+    ) -> UnitFeatures:
         if self.covariance is None:
             positions = np.arange(self.n_features)
             covariance = self.correlation ** np.abs(
@@ -94,7 +157,7 @@ class CorrelatedGaussianFeatures:
         )
         estimator = raw if self.estimator_uses_raw else transformed
         estimator_names = raw_names if self.estimator_uses_raw else names
-        return UnitFeatureDraw(
+        return UnitFeatures(
             observables=transformed,
             unobservables=np.empty((dimensions.n_units, 0)),
             metadata={
@@ -110,7 +173,7 @@ class CorrelatedGaussianFeatures:
 
 
 @dataclass(frozen=True, slots=True)
-class LatentGradientFeatures:
+class LatentGradient:
     """Draw one latent factor with a unit-position-dependent mean."""
 
     location_start: float = -0.5
@@ -124,8 +187,8 @@ class LatentGradientFeatures:
             raise ValueError("scale must be finite and nonnegative")
 
     def generate(
-        self, dimensions: PanelDimensions, rng: np.random.Generator
-    ) -> UnitFeatureDraw:
+        self, dimensions: Dimensions, rng: np.random.Generator
+    ) -> UnitFeatures:
         means = np.linspace(
             self.location_start,
             self.location_stop,
@@ -134,7 +197,7 @@ class LatentGradientFeatures:
         )
         means += (self.location_stop - self.location_start) / dimensions.n_units
         latent = rng.normal(means, self.scale)[:, None]
-        return UnitFeatureDraw(
+        return UnitFeatures(
             observables=np.empty((dimensions.n_units, 0)),
             unobservables=latent,
             metadata={

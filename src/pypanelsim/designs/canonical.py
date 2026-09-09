@@ -8,21 +8,16 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .components import (
-    ComponentDraw,
-    LinearRampEffect,
-    OutcomeModel,
-    PanelDimensions,
-    SimulationContext,
-    SingleCohortAssignment,
-)
-from .data import FloatMatrix, PanelDataset
-from .registry import DGPRegistry
-from .simulator import PanelSimulator
+from ..assignments import FixedCohort
+from ..core import Dimensions, Draw, OutcomeModel, SimulationContext
+from ..data import FloatMatrix
+from ..effects import LinearRamp
+from ..registry import DGPRegistry
+from ..simulator import Design
 
 
 @dataclass(frozen=True, slots=True)
-class CanonicalPanelConfig:
+class CanonicalConfig:
     """Dimensions and shared parameters for the canonical experiment designs."""
 
     n_control: int = 160
@@ -54,10 +49,10 @@ class CanonicalPanelConfig:
         return self.n_pre + self.n_post
 
     @property
-    def dimensions(self) -> PanelDimensions:
+    def dimensions(self) -> Dimensions:
         """Return generic panel dimensions for the simulation pipeline."""
 
-        return PanelDimensions(self.n_units, self.n_periods)
+        return Dimensions(self.n_units, self.n_periods)
 
 
 def _validate_overlap(overlap: float) -> None:
@@ -175,9 +170,7 @@ class ClassicFactorOutcome:
         _validate_overlap(self.overlap)
         _validate_noise_variance(self.noise_variance)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         loadings, factors, signal = _factor_components(
             rng,
             context,
@@ -191,7 +184,7 @@ class ClassicFactorOutcome:
             context.dimensions.n_periods,
             np.sqrt(self.noise_variance),
         )
-        return ComponentDraw(
+        return Draw(
             untreated,
             {"overlap": self.overlap, "loadings": loadings, "factors": factors},
         )
@@ -208,9 +201,7 @@ class WeakFactorOutcome:
         _validate_overlap(self.overlap)
         _validate_noise_variance(self.noise_variance)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         loadings, factors, signal = _factor_components(
             rng,
             context,
@@ -225,7 +216,7 @@ class WeakFactorOutcome:
             context.dimensions.n_periods,
             np.sqrt(self.noise_variance),
         )
-        return ComponentDraw(
+        return Draw(
             untreated,
             {"overlap": self.overlap, "loadings": loadings, "factors": factors},
         )
@@ -283,9 +274,7 @@ class SyntheticControlOutcome:
             raise ValueError("active_share must lie in (0, 1]")
         _validate_noise_variance(self.noise_variance)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         loadings, factors, factor_signal = _factor_components(
             rng,
             context,
@@ -312,7 +301,7 @@ class SyntheticControlOutcome:
             context.dimensions.n_periods,
             np.sqrt(self.noise_variance),
         )
-        return ComponentDraw(
+        return Draw(
             untreated,
             {
                 "active_share": self.active_share,
@@ -336,9 +325,7 @@ class FactorSyntheticOutcome:
         _validate_overlap(self.overlap)
         _validate_noise_variance(self.noise_variance)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         loadings, factors, factor_signal = _factor_components(
             rng,
             context,
@@ -362,7 +349,7 @@ class FactorSyntheticOutcome:
             context.dimensions.n_periods,
             np.sqrt(self.noise_variance),
         )
-        return ComponentDraw(
+        return Draw(
             untreated,
             {
                 "overlap": self.overlap,
@@ -404,9 +391,7 @@ class TimeSeriesOutcome:
             raise ValueError("coefficient must lie strictly between -1 and 1")
         _validate_noise_variance(self.noise_variance)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         treated = context.treated_units
         controls = context.control_units
         treated_paths = np.vstack(
@@ -444,7 +429,7 @@ class TimeSeriesOutcome:
             context.dimensions.n_periods,
             np.sqrt(self.noise_variance),
         )
-        return ComponentDraw(
+        return Draw(
             untreated,
             {
                 "coefficient": self.coefficient,
@@ -464,7 +449,7 @@ def _mixed_group(
     factor_type: str,
     noise_scale: float,
 ) -> tuple[FloatMatrix, FloatMatrix, FloatMatrix]:
-    dimensions = PanelDimensions(n_control + n_treated, n_periods)
+    dimensions = Dimensions(n_control + n_treated, n_periods)
     treatment = np.zeros((dimensions.n_units, dimensions.n_periods), dtype=float)
     if n_treated:
         treatment[n_control:, -1] = 1.0
@@ -494,9 +479,7 @@ class MixedFactorOutcome:
         _validate_overlap(self.overlap)
         _validate_noise_variance(self.noise_variance)
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         n_units = context.dimensions.n_units
         if n_units % 2:
             raise ValueError("mixed factor design requires an even number of units")
@@ -533,7 +516,7 @@ class MixedFactorOutcome:
         untreated[first_controls] = first[: first_controls.size]
         untreated[second_controls] = second
         untreated[treated] = first[first_controls.size :]
-        return ComponentDraw(
+        return Draw(
             untreated,
             {
                 "overlap": self.overlap,
@@ -547,175 +530,86 @@ class MixedFactorOutcome:
         )
 
 
-def _config(value: CanonicalPanelConfig | None) -> CanonicalPanelConfig:
-    return CanonicalPanelConfig() if value is None else value
+def _config(value: CanonicalConfig | None) -> CanonicalConfig:
+    return CanonicalConfig() if value is None else value
 
 
 def _canonical_simulator(
     *,
     name: str,
-    config: CanonicalPanelConfig,
-    outcome_model: OutcomeModel,
-) -> PanelSimulator:
-    return PanelSimulator(
+    config: CanonicalConfig,
+    outcome: OutcomeModel,
+) -> Design:
+    return Design(
         name=name,
-        dimensions=config.dimensions,
-        assignment=SingleCohortAssignment(
+        n_units=config.dimensions.n_units,
+        n_periods=config.dimensions.n_periods,
+        assignment=FixedCohort(
             n_treated=config.n_treated,
             adoption_period=config.n_pre,
         ),
-        outcome_model=outcome_model,
-        effect_model=LinearRampEffect(config.effect_slope),
-    )
-
-
-def classic_factor_design(
-    *,
-    overlap: float = 0.0,
-    config: CanonicalPanelConfig | None = None,
-) -> PanelSimulator:
-    """Create the canonical two-factor simulator."""
-
-    resolved = _config(config)
-    return _canonical_simulator(
-        name="classic_factor",
-        config=resolved,
-        outcome_model=ClassicFactorOutcome(overlap, resolved.noise_variance),
-    )
-
-
-def weak_factor_design(
-    *,
-    overlap: float = 0.0,
-    config: CanonicalPanelConfig | None = None,
-) -> PanelSimulator:
-    """Create the canonical weak-factor simulator."""
-
-    resolved = _config(config)
-    return _canonical_simulator(
-        name="weak_factor",
-        config=resolved,
-        outcome_model=WeakFactorOutcome(overlap, resolved.noise_variance),
-    )
-
-
-def synthetic_control_design(
-    *,
-    active_share: float = 0.1,
-    config: CanonicalPanelConfig | None = None,
-) -> PanelSimulator:
-    """Create the canonical sparse-donor simulator."""
-
-    resolved = _config(config)
-    return _canonical_simulator(
-        name="synthetic_control",
-        config=resolved,
-        outcome_model=SyntheticControlOutcome(active_share, resolved.noise_variance),
-    )
-
-
-def factor_synthetic_design(
-    *,
-    overlap: float = 0.0,
-    config: CanonicalPanelConfig | None = None,
-) -> PanelSimulator:
-    """Create the canonical factor-synthetic mixture simulator."""
-
-    resolved = _config(config)
-    return _canonical_simulator(
-        name="factor_synthetic",
-        config=resolved,
-        outcome_model=FactorSyntheticOutcome(overlap, resolved.noise_variance),
-    )
-
-
-def time_series_design(
-    *,
-    coefficient: float = 0.2,
-    integrated: bool = False,
-    config: CanonicalPanelConfig | None = None,
-) -> PanelSimulator:
-    """Create the canonical AR or integrated-AR simulator."""
-
-    resolved = _config(config)
-    name = "time_series_integrated" if integrated else "time_series_stationary"
-    return _canonical_simulator(
-        name=name,
-        config=resolved,
-        outcome_model=TimeSeriesOutcome(
-            coefficient, integrated, resolved.noise_variance
-        ),
-    )
-
-
-def mixed_factor_design(
-    *,
-    overlap: float = 0.0,
-    config: CanonicalPanelConfig | None = None,
-) -> PanelSimulator:
-    """Create the canonical mixed-factor simulator."""
-
-    resolved = _config(config)
-    return _canonical_simulator(
-        name="mixed_factor",
-        config=resolved,
-        outcome_model=MixedFactorOutcome(overlap, resolved.noise_variance),
+        outcome=outcome,
+        effect=LinearRamp(config.effect_slope),
     )
 
 
 def classic_factor(
     *,
     overlap: float = 0.0,
-    config: CanonicalPanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one canonical two-factor panel."""
+    config: CanonicalConfig | None = None,
+) -> Design:
+    """Create the canonical two-factor simulator."""
 
-    return classic_factor_design(overlap=overlap, config=config).simulate(
-        seed=seed, rng=rng
+    resolved = _config(config)
+    return _canonical_simulator(
+        name="classic_factor",
+        config=resolved,
+        outcome=ClassicFactorOutcome(overlap, resolved.noise_variance),
     )
 
 
 def weak_factor(
     *,
     overlap: float = 0.0,
-    config: CanonicalPanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one canonical weak-factor panel."""
+    config: CanonicalConfig | None = None,
+) -> Design:
+    """Create the canonical weak-factor simulator."""
 
-    return weak_factor_design(overlap=overlap, config=config).simulate(
-        seed=seed, rng=rng
+    resolved = _config(config)
+    return _canonical_simulator(
+        name="weak_factor",
+        config=resolved,
+        outcome=WeakFactorOutcome(overlap, resolved.noise_variance),
     )
 
 
 def synthetic_control(
     *,
     active_share: float = 0.1,
-    config: CanonicalPanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one canonical sparse-donor panel."""
+    config: CanonicalConfig | None = None,
+) -> Design:
+    """Create the canonical sparse-donor simulator."""
 
-    return synthetic_control_design(active_share=active_share, config=config).simulate(
-        seed=seed, rng=rng
+    resolved = _config(config)
+    return _canonical_simulator(
+        name="synthetic_control",
+        config=resolved,
+        outcome=SyntheticControlOutcome(active_share, resolved.noise_variance),
     )
 
 
 def factor_synthetic(
     *,
     overlap: float = 0.0,
-    config: CanonicalPanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one canonical factor-synthetic panel."""
+    config: CanonicalConfig | None = None,
+) -> Design:
+    """Create the canonical factor-synthetic mixture simulator."""
 
-    return factor_synthetic_design(overlap=overlap, config=config).simulate(
-        seed=seed, rng=rng
+    resolved = _config(config)
+    return _canonical_simulator(
+        name="factor_synthetic",
+        config=resolved,
+        outcome=FactorSyntheticOutcome(overlap, resolved.noise_variance),
     )
 
 
@@ -723,43 +617,44 @@ def time_series(
     *,
     coefficient: float = 0.2,
     integrated: bool = False,
-    config: CanonicalPanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one canonical stationary or integrated time-series panel."""
+    config: CanonicalConfig | None = None,
+) -> Design:
+    """Create the canonical AR or integrated-AR simulator."""
 
-    return time_series_design(
-        coefficient=coefficient,
-        integrated=integrated,
-        config=config,
-    ).simulate(seed=seed, rng=rng)
+    resolved = _config(config)
+    name = "time_series_integrated" if integrated else "time_series_stationary"
+    return _canonical_simulator(
+        name=name,
+        config=resolved,
+        outcome=TimeSeriesOutcome(coefficient, integrated, resolved.noise_variance),
+    )
 
 
 def mixed_factor(
     *,
     overlap: float = 0.0,
-    config: CanonicalPanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-) -> PanelDataset:
-    """Draw one canonical mixed-factor panel."""
+    config: CanonicalConfig | None = None,
+) -> Design:
+    """Create the canonical mixed-factor simulator."""
 
-    return mixed_factor_design(overlap=overlap, config=config).simulate(
-        seed=seed, rng=rng
+    resolved = _config(config)
+    return _canonical_simulator(
+        name="mixed_factor",
+        config=resolved,
+        outcome=MixedFactorOutcome(overlap, resolved.noise_variance),
     )
 
 
 canonical_registry = DGPRegistry()
-canonical_registry.register("classic_factor", classic_factor_design)
-canonical_registry.register("factor_synthetic", factor_synthetic_design)
-canonical_registry.register("mixed_factor", mixed_factor_design)
-canonical_registry.register("synthetic_control", synthetic_control_design)
-canonical_registry.register("time_series", time_series_design)
-canonical_registry.register("weak_factor", weak_factor_design)
+canonical_registry.register("classic_factor", classic_factor)
+canonical_registry.register("factor_synthetic", factor_synthetic)
+canonical_registry.register("mixed_factor", mixed_factor)
+canonical_registry.register("synthetic_control", synthetic_control)
+canonical_registry.register("time_series", time_series)
+canonical_registry.register("weak_factor", weak_factor)
 
 
-def make_canonical(name: str, /, **kwargs: object) -> PanelSimulator:
+def make_canonical(name: str, /, **kwargs: object) -> Design:
     """Create a canonical simulator by registry name."""
 
     return canonical_registry.create(name, **kwargs)
@@ -769,7 +664,3 @@ def available_canonical_designs() -> tuple[str, ...]:
     """Return the stable names accepted by :func:`make_canonical`."""
 
     return canonical_registry.names()
-
-
-PanelConfig = CanonicalPanelConfig
-PanelData = PanelDataset

@@ -8,7 +8,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pypanelsim import core, primitives
+from pypanelsim import Design, assignments, core, effects, features
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,44 +32,45 @@ class FeatureDrivenOutcome:
             scale=self.noise_scale,
             size=(context.dimensions.n_units, context.dimensions.n_periods),
         )
-        return core.ComponentDraw(
+        return core.Draw(
             observed + latent + noise,
             {"kind": "feature_driven_factor_outcome"},
         )
 
 
-def assignment_dgps() -> dict[str, core.PanelSimulator]:
+def assignment_dgps() -> dict[str, Design]:
     """Construct four DGPs with a common feature-driven outcome process."""
 
-    dimensions = core.PanelDimensions(n_units=120, n_periods=48)
-    features = primitives.GaussianUnitFeatures(
+    dimensions = core.Dimensions(n_units=120, n_periods=48)
+    unit_features = features.GaussianUnits(
         n_observables=2,
         n_unobservables=2,
     )
     outcome = FeatureDrivenOutcome()
-    effect = primitives.LinearRampEffect(slope=0.12)
+    effect = effects.LinearRamp(slope=0.12)
 
     def simulator(name, assignment):
-        return core.PanelSimulator(
+        return Design(
             name=name,
-            dimensions=dimensions,
-            feature_model=features,
+            n_units=dimensions.n_units,
+            n_periods=dimensions.n_periods,
+            features=unit_features,
             assignment=assignment,
-            outcome_model=outcome,
-            effect_model=effect,
+            outcome=outcome,
+            effect=effect,
         )
 
     return {
         "Randomized fixed cohort": simulator(
             "randomized",
-            primitives.RandomizedSingleCohortAssignment(
+            assignments.RandomCohort(
                 n_treated=30,
                 adoption_period=32,
             ),
         ),
         "Logit selection on observed X": simulator(
             "selection_observed",
-            primitives.BinaryLogitAssignment(
+            assignments.Logit(
                 adoption_period=32,
                 intercept=-1.1,
                 observable_coefficients=(1.2, -0.8),
@@ -78,7 +79,7 @@ def assignment_dgps() -> dict[str, core.PanelSimulator]:
         ),
         "Logit selection on latent factors": simulator(
             "selection_latent",
-            primitives.BinaryLogitAssignment(
+            assignments.Logit(
                 adoption_period=32,
                 intercept=-1.1,
                 observable_coefficients=(0.0, 0.0),
@@ -87,7 +88,7 @@ def assignment_dgps() -> dict[str, core.PanelSimulator]:
         ),
         "Cohort GPS on observed X": simulator(
             "cohort_gps",
-            primitives.GeneralizedPropensityAssignment(
+            assignments.MultinomialLogit(
                 adoption_periods=(24, 30, 36),
                 intercepts=(-0.7, -0.9, -1.1),
                 observable_coefficients=(

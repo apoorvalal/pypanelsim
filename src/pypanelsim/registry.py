@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 
-from .simulator import PanelSimulator
+from .simulator import Design
 
-SimulatorFactory = Callable[..., PanelSimulator]
+SimulatorFactory = Callable[..., Design]
 _VALID_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -37,7 +37,7 @@ class DGPRegistry:
             raise ValueError(f"a simulator factory is already registered as {name!r}")
         self._factories[name] = factory
 
-    def create(self, name: str, /, **kwargs: object) -> PanelSimulator:
+    def create(self, name: str, /, **kwargs: object) -> Design:
         """Create a simulator from a registered factory."""
 
         try:

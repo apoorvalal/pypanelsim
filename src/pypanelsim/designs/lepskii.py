@@ -8,15 +8,10 @@ from types import MappingProxyType
 
 import numpy as np
 
-from ..components import (
-    CohortEventTimeEffect,
-    ComponentDraw,
-    PanelDimensions,
-    RandomizedStaggeredAdoption,
-    SimulationContext,
-)
-from ..data import PanelDataset
-from ..simulator import PanelSimulator, SimulationSeeds
+from ..assignments import RandomStaggered
+from ..core import Dimensions, Draw, SimulationContext
+from ..effects import CohortEventTime
+from ..simulator import Design
 
 _LABELS = MappingProxyType(
     {
@@ -45,7 +40,7 @@ def available_lepskii_designs() -> tuple[str, ...]:
 
 
 @dataclass(frozen=True, slots=True)
-class LepskiiPanelConfig:
+class LepskiiConfig:
     """Panel dimensions and assignment shares for the Lepskii draft."""
 
     n_units: int = 1_200
@@ -110,8 +105,8 @@ class LepskiiPanelConfig:
             raise ValueError("n_units is too small for the configured shares")
 
     @property
-    def dimensions(self) -> PanelDimensions:
-        return PanelDimensions(self.n_units, self.n_periods)
+    def dimensions(self) -> Dimensions:
+        return Dimensions(self.n_units, self.n_periods)
 
     @property
     def cohort_sizes(self) -> tuple[int, ...]:
@@ -237,7 +232,7 @@ def _unique_signed(length: int, index: int) -> np.ndarray:
 
 
 def _profile_builders(
-    config: LepskiiPanelConfig,
+    config: LepskiiConfig,
 ) -> Mapping[str, Callable[[int, int], np.ndarray]]:
     midpoint = (len(config.adoption_periods) - 1) / 2
     return {
@@ -302,14 +297,14 @@ def _log_shark_sin(length: int, index: int) -> np.ndarray:
 
 
 def lepskii_profiles(
-    name: str, *, config: LepskiiPanelConfig | None = None
+    name: str, *, config: LepskiiConfig | None = None
 ) -> Mapping[int, np.ndarray]:
     """Return full post-adoption paths for one Lepskii design."""
 
     if name not in _LABELS:
         available = ", ".join(_LABELS)
         raise KeyError(f"unknown Lepskii design {name!r}; available: {available}")
-    resolved = LepskiiPanelConfig() if config is None else config
+    resolved = LepskiiConfig() if config is None else config
     builder = _profile_builders(resolved)[name]
     profiles: dict[int, np.ndarray] = {}
     for index, period in enumerate(resolved.adoption_periods):
@@ -321,11 +316,9 @@ def lepskii_profiles(
 
 @dataclass(frozen=True, slots=True)
 class _LepskiiOutcome:
-    config: LepskiiPanelConfig
+    config: LepskiiConfig
 
-    def generate(
-        self, context: SimulationContext, rng: np.random.Generator
-    ) -> ComponentDraw:
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         n_units = context.dimensions.n_units
         n_periods = context.dimensions.n_periods
         unit_effects = rng.normal(scale=self.config.unit_effect_scale, size=n_units)
@@ -354,7 +347,7 @@ class _LepskiiOutcome:
                 + innovations[:, period]
             )
         values = unit_effects[:, None] + time_effects[None, :] + residuals
-        return ComponentDraw(
+        return Draw(
             values,
             {
                 "kind": "lepskii_outcome",
@@ -365,33 +358,15 @@ class _LepskiiOutcome:
         )
 
 
-def lepskii_design(
-    name: str, *, config: LepskiiPanelConfig | None = None
-) -> PanelSimulator:
+def lepskii(name: str, *, config: LepskiiConfig | None = None) -> Design:
     """Build one many-cohort Lepskii-draft simulator."""
 
-    resolved = LepskiiPanelConfig() if config is None else config
-    return PanelSimulator(
+    resolved = LepskiiConfig() if config is None else config
+    return Design(
         name=f"lepskii_{name}",
-        dimensions=resolved.dimensions,
-        assignment=RandomizedStaggeredAdoption(
-            resolved.adoption_periods, resolved.cohort_sizes
-        ),
-        outcome_model=_LepskiiOutcome(resolved),
-        effect_model=CohortEventTimeEffect(lepskii_profiles(name, config=resolved)),
-    )
-
-
-def lepskii(
-    name: str,
-    *,
-    config: LepskiiPanelConfig | None = None,
-    seed: int | np.random.SeedSequence | None = None,
-    rng: np.random.Generator | None = None,
-    streams: SimulationSeeds | None = None,
-) -> PanelDataset:
-    """Draw one panel from a Lepskii-draft design."""
-
-    return lepskii_design(name, config=config).simulate(
-        seed=seed, rng=rng, streams=streams
+        n_units=resolved.dimensions.n_units,
+        n_periods=resolved.dimensions.n_periods,
+        assignment=RandomStaggered(resolved.adoption_periods, resolved.cohort_sizes),
+        outcome=_LepskiiOutcome(resolved),
+        effect=CohortEventTime(lepskii_profiles(name, config=resolved)),
     )
