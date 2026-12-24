@@ -77,6 +77,59 @@ $$
 `panel.summary()` returns a small JSON-compatible dictionary. Printing a panel
 shows its dimensions, treated-unit count, and true ATT.
 
+## Binary, count and fractional outcomes
+
+Apply an observation law to a latent outcome model. For example, this design
+draws Poisson counts with a log mean that depends on the standardized latent
+outcome. Only the first ten periods determine the center and scale.
+
+```python
+from pypanelsim import Design, assignments, outcomes
+
+counts = Design(
+    n_units=50,
+    n_periods=16,
+    assignment=assignments.RandomCohort(n_treated=10, adoption_period=10),
+    outcome=outcomes.LinkedOutcome(
+        outcomes.LowRankFactors(rank=2),
+        outcomes.ObservationLaw("poisson", intercept=-1.0, slope=0.8, n_pre=10),
+    ),
+).simulate(seed=42)
+```
+
+Use `"negative_binomial"` with `dispersion` for overdispersed counts,
+`"bernoulli"` for binary draws or `"beta"` with `precision` for continuous
+fractions. The latter two use a logit link. The observation law generates
+untreated outcomes. A nonzero additive treatment effect can move observed
+outcomes outside this support.
+
+## Matched treatment effects
+
+Compare a time-varying effect with a constant effect that has the same ATT.
+Use `ftest_temporal` for common adoption or `ftest_cohort` for staggered
+adoption. The same wrapper accepts a custom effect model or a function of
+the simulation context.
+
+```python
+from pypanelsim import designs, effects
+
+base = designs.ftest_cohort("selection_on_gains")
+panels = {}
+for mode in ("full", "cohort", "constant"):
+    effect = effects.Calibrated(base.effect, rms=0.5, mode=mode)
+    panels[mode] = base.replace(effect=effect).simulate(seed=42)
+```
+
+One multiplier sets the root mean square effect to 0.5 over all treated
+unit-periods. The cohort and constant comparisons then average the scaled
+effects within adoption cohorts or across all treated cells. Both preserve
+the ATT. The RMS can fall when effects are averaged. Use `mode="unit"` or
+`mode="time"` to average within units or calendar dates.
+
+Supply `att` to shift the mean. With both `att` and `rms`, the full path has
+the requested mean and root mean square. For example, `att=0, rms=0.5`
+gives a zero average effect with nonzero heterogeneity.
+
 ## Find and configure designs
 
 ```python

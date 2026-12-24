@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -12,6 +13,7 @@ from ._immutable import FrozenMapping
 from ._validation import integer
 from .core import (
     Draw,
+    EffectModel,
     SimulationContext,
 )
 from .profiles import ProfileCallable
@@ -350,5 +352,125 @@ class RandomWalk:
                 "kind": "random_walk",
                 "profile": profile,
                 "effect_surface": surface,
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Calibrated:
+    """Calibrate an effect to moments of the realized treated cells.
+
+    With only rms, multiply the whole path by a common factor. With only
+    att, shift it to the requested mean. With both, center and scale the
+    deviations to achieve both targets. Each treated unit-period has equal
+    weight, including under staggered adoption.
+
+    The default mode "full" returns the calibrated surface. For matched
+    comparisons, "constant" replaces it with its ATT and "cohort", "unit"
+    or "time" returns the corresponding treated-cell group means. Time
+    refers to calendar period. Groups without treated observations get a
+    zero surface. These projections preserve the ATT but can reduce RMS.
+    Use the same simulation seed for all modes of a stochastic effect.
+    """
+
+    effect: EffectModel | EffectCallable | float
+    rms: float | None = None
+    att: float | None = None
+    mode: str = "full"
+
+    def __post_init__(self) -> None:
+        if isinstance(self.effect, Real) and not isinstance(self.effect, bool):
+            object.__setattr__(self, "effect", Constant(float(self.effect)))
+        elif not isinstance(self.effect, EffectModel):
+            if not callable(self.effect):
+                raise TypeError("expected an effect model, a function or a scalar")
+            object.__setattr__(self, "effect", CallableEffect(self.effect))
+        for name in ("att", "rms"):
+            value = getattr(self, name)
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, Real)
+                or not np.isfinite(value)
+            ):
+                raise ValueError(f"{name} must be a finite number")
+        if self.rms is not None:
+            if self.rms < 0:
+                raise ValueError("rms must be nonnegative")
+            if self.att is not None and abs(self.att) > self.rms:
+                raise ValueError("absolute ATT cannot exceed rms")
+        if self.mode not in ("full", "constant", "cohort", "unit", "time"):
+            raise ValueError(f"unknown calibration mode {self.mode!r}")
+
+    def _transform(self, surface: np.ndarray, mask: np.ndarray) -> np.ndarray:
+        treated = surface[mask]
+        if self.att is not None:
+            # Center the differences first. Subtracting a rounded mean directly
+            # loses the variation in almost constant treatment paths.
+            surface = surface - treated[0]
+            surface = surface - surface[mask].mean()
+            treated = surface[mask]
+        if self.rms is not None:
+            # With both targets, scale the deviations to their required SD.
+            target = self.rms
+            if self.att is not None and self.rms:
+                target *= np.sqrt(1 - (self.att / self.rms) ** 2)
+            peak = np.max(np.abs(treated))
+            if target == 0:
+                surface = np.zeros_like(surface)
+            elif peak == 0:
+                raise ValueError("effect has no variation to scale to the target")
+            else:
+                norm = np.sqrt(np.mean((treated / peak) ** 2))
+                surface = (surface / peak) * (target / norm)
+        if self.att is not None:
+            surface = surface + self.att
+        return surface
+
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
+        mask = context.treatment.astype(bool)
+        if not mask.any():
+            raise ValueError("calibration requires at least one treated cell")
+        draw = self.effect.generate(context, rng)
+        values = np.asarray(draw.values, dtype=float)
+        surface = np.asarray(draw.metadata.get("effect_surface", values), dtype=float)
+        if (
+            surface.shape != mask.shape
+            or values.shape != mask.shape
+            or not np.isfinite(surface).all()
+            or not np.allclose(values, surface * mask)
+        ):
+            raise ValueError("invalid effect surface or realized treatment effects")
+        full = self._transform(surface, mask)
+        if self.mode == "full":
+            result = full
+        elif self.mode == "constant":
+            result = np.full_like(full, full[mask].mean())
+        else:
+            units, dates = np.nonzero(mask)
+            if self.mode == "time":
+                groups = dates
+                index = np.arange(mask.shape[1])[None, :]
+            else:
+                labels = (
+                    context.adoption_times
+                    if self.mode == "cohort"
+                    else np.arange(mask.shape[0])
+                )
+                groups = labels[units]
+                index = labels[:, None]
+            counts = np.bincount(groups, minlength=int(index.max()) + 1)
+            sums = np.bincount(groups, weights=full[mask], minlength=len(counts))
+            means = np.divide(sums, counts, out=np.zeros_like(sums), where=counts > 0)
+            result = np.broadcast_to(means[index], mask.shape)
+        return Draw(
+            result * mask,
+            {
+                "kind": "calibrated",
+                "mode": self.mode,
+                "target_att": self.att,
+                "target_rms": self.rms,
+                "effect_surface": result,
+                "full_surface": full,
+                "original": draw.metadata,
             },
         )
