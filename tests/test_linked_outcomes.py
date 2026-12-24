@@ -97,3 +97,16 @@ def test_invalid_latent(latent):
         outcomes.ObservationLaw("poisson", n_pre=3).draw(
             latent, np.random.default_rng(75)
         )
+
+
+def test_negative_binomial_poisson_limit():
+    law = outcomes.ObservationLaw("negative_binomial", dispersion=1e16)
+    sample = law.draw(np.zeros((400, 400)), np.random.default_rng(7))
+    assert sample.values.mean() == pytest.approx(1.0, abs=0.02)
+    assert sample.values.var() == pytest.approx(1.0, abs=0.02)
+
+
+@pytest.mark.parametrize("slope", [1j, np.bool_(True)])
+def test_law_requires_real_parameters(slope):
+    with pytest.raises(ValueError):
+        outcomes.ObservationLaw("poisson", slope=slope)

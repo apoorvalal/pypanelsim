@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -588,9 +589,10 @@ class ObservationLaw:
     For Bernoulli and beta outcomes, the logit of the conditional mean is
     intercept + slope * z. For counts, the same index gives the log mean.
     Set n_pre to standardize the latent matrix using only the first n_pre
-    periods. Otherwise z is the original matrix. To limit extreme draws,
-    the log rate is bounded below by -10 and the rate above by max_rate.
-    Beta means are restricted to [0.01, 0.99]. The negative binomial
+    periods (SD of at least 1e-8). Otherwise z is the original matrix.
+    The log rate is bounded below by -10 and the rate above by max_rate.
+    Logits are clipped to [-12, 12] and beta means are further restricted
+    to [0.01, 0.99]. The negative binomial
     variance is mean + mean**2 / dispersion.
 
     Calling draw directly allows several observation laws to share one
@@ -614,7 +616,7 @@ class ObservationLaw:
             value = getattr(self, name)
             if (
                 isinstance(value, bool)
-                or not np.isscalar(value)
+                or not isinstance(value, Real)
                 or not np.isfinite(value)
             ):
                 raise ValueError(f"{name} must be finite")
@@ -634,7 +636,7 @@ class ObservationLaw:
             pre = z[:, : self.n_pre]
             center, scale = float(pre.mean()), float(pre.std())
             if scale < 1e-8:
-                raise ValueError("latent pre-period must have positive variance")
+                raise ValueError("latent pre-period SD must be at least 1e-8")
             z = (z - center) / scale
         eta = self.intercept + self.slope * z
         if self.family in ("poisson", "negative_binomial"):
@@ -643,7 +645,9 @@ class ObservationLaw:
                 values = rng.poisson(mean)
             else:
                 r = self.dispersion
-                values = rng.negative_binomial(r, r / (r + mean))
+                # The gamma mixture remains stable in the Poisson limit,
+                # where r/(r + mean) can round to exactly one.
+                values = rng.poisson(rng.gamma(r, mean / r))
         else:
             mean = 1.0 / (1.0 + np.exp(-np.clip(eta, -12.0, 12.0)))
             if self.family == "bernoulli":
