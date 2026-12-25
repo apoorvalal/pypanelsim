@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -577,5 +578,132 @@ class LatentSelection(Outcome):
                 "time_loadings": loadings,
                 "signal": signal,
                 "errors": errors,
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ObservationLaw:
+    """Draw untreated outcomes conditional on a latent panel.
+
+    For Bernoulli and beta outcomes, the logit of the conditional mean is
+    intercept + slope * z. For counts, the same index gives the log mean.
+    Set n_pre to standardize the latent matrix using only the first n_pre
+    periods (SD of at least 1e-8). Otherwise z is the original matrix.
+    The log rate is bounded below by -10 and the rate above by max_rate.
+    Logits are clipped to [-12, 12] and beta means are further restricted
+    to [0.01, 0.99]. The negative binomial
+    variance is mean + mean**2 / dispersion.
+
+    Calling draw directly allows several observation laws to share one
+    latent panel. Use LinkedOutcome to include this law in a Design.
+    """
+
+    family: str
+    intercept: float = 0.0
+    slope: float = 1.0
+    n_pre: int | None = None
+    precision: float = 30.0
+    dispersion: float = 2.0
+    max_rate: float = 50.0
+
+    def __post_init__(self) -> None:
+        if self.family not in ("bernoulli", "poisson", "beta", "negative_binomial"):
+            raise ValueError(f"Unknown observation family {self.family!r}")
+        if self.n_pre is not None:
+            integer("n_pre", self.n_pre, minimum=1)
+        for name in ("intercept", "slope", "precision", "dispersion", "max_rate"):
+            value = getattr(self, name)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, Real)
+                or not np.isfinite(value)
+            ):
+                raise ValueError(f"{name} must be finite")
+        if self.precision <= 0 or self.dispersion <= 0:
+            raise ValueError("precision and dispersion must be positive")
+        if not np.exp(-10.0) <= self.max_rate < 1e18:
+            raise ValueError("max_rate must be between exp(-10) and 1e18")
+
+    def draw(self, latent: FloatMatrix, rng: np.random.Generator) -> Draw:
+        z = np.asarray(latent, dtype=float)
+        if z.ndim != 2 or not z.size or not np.isfinite(z).all():
+            raise ValueError("latent must be a nonempty finite matrix")
+        center, scale = 0.0, 1.0
+        if self.n_pre is not None:
+            if self.n_pre > z.shape[1]:
+                raise ValueError("n_pre exceeds the number of periods")
+            pre = z[:, : self.n_pre]
+            center, scale = float(pre.mean()), float(pre.std())
+            if scale < 1e-8:
+                raise ValueError("latent pre-period SD must be at least 1e-8")
+            z = (z - center) / scale
+        eta = self.intercept + self.slope * z
+        if self.family in ("poisson", "negative_binomial"):
+            mean = np.exp(np.clip(eta, -10.0, np.log(self.max_rate)))
+            if self.family == "poisson":
+                values = rng.poisson(mean)
+            else:
+                r = self.dispersion
+                # The gamma mixture remains stable in the Poisson limit,
+                # where r/(r + mean) can round to exactly one.
+                values = rng.poisson(rng.gamma(r, mean / r))
+        else:
+            mean = 1.0 / (1.0 + np.exp(-np.clip(eta, -12.0, 12.0)))
+            if self.family == "bernoulli":
+                values = rng.binomial(1, mean)
+            else:
+                mean = np.clip(mean, 0.01, 0.99)
+                values = rng.beta(mean * self.precision, (1 - mean) * self.precision)
+                values = np.clip(values, np.nextafter(0.0, 1.0), np.nextafter(1.0, 0.0))
+        return Draw(
+            np.asarray(values, dtype=float),
+            dict(
+                family=self.family,
+                latent=np.asarray(latent, dtype=float),
+                conditional_mean=mean,
+                center=center,
+                scale=scale,
+                intercept=self.intercept,
+                slope=self.slope,
+                n_pre=self.n_pre,
+                precision=self.precision,
+                dispersion=self.dispersion,
+                max_rate=self.max_rate,
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class LinkedOutcome(Outcome):
+    """Apply a sampling distribution to a latent outcome model.
+
+    Support restrictions apply to untreated outcomes. A Design adds any
+    treatment effect on the observed scale after drawing untreated outcomes.
+    """
+
+    latent: OutcomeModel
+    law: ObservationLaw
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.latent, OutcomeModel):
+            raise TypeError("latent must satisfy OutcomeModel")
+        if not isinstance(self.law, ObservationLaw):
+            raise TypeError("law must be an ObservationLaw")
+
+    def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
+        latent = self.latent.generate(context, rng)
+        if np.shape(latent.values) != (
+            context.dimensions.n_units,
+            context.dimensions.n_periods,
+        ):
+            raise ValueError("latent outcome shape must match the design")
+        observed = self.law.draw(latent.values, rng)
+        return Draw(
+            observed.values,
+            {
+                **observed.metadata,
+                "kind": "linked_outcome",
+                "latent_model": latent.metadata,
             },
         )

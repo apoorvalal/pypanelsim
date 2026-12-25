@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add Bernoulli, beta, Poisson and negative binomial sampling from latent
+  panels via `outcomes.ObservationLaw` and `outcomes.LinkedOutcome`.
+- Add `effects.Calibrated` to set treated-cell ATT and RMS targets and
+  generate matched constant, cohort, unit and calendar-time effects.
+
 - Add explicit `TwoWayFixedEffectsOutcome` and generic rank-$k$
   `LowRankFactorOutcome` primitives and use both in the getting-started guide.
 - Add correlated and transformed Gaussian features, feature-linear outcomes,
