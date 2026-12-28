@@ -42,6 +42,91 @@ class Outcome:
 
 
 @dataclass(frozen=True, slots=True)
+class HuberContamination:
+    """Replace a fraction of Gaussian innovations by a wider Gaussian law.
+
+    For clean SD sigma and multiplier k, add an independent centered shock
+    of variance (k**2 - 1) * sigma**2 with probability epsilon. This couples
+    the two simulations while giving selected errors total SD k * sigma.
+    In unit scope one indicator and signed shock persist across all dates.
+    """
+
+    epsilon: float
+    scale_multiplier: float = 10.0
+    scope: str = "cell"
+
+    def __post_init__(self) -> None:
+        for name in ("epsilon", "scale_multiplier"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, Real):
+                raise TypeError(f"{name} must be a real number")
+            if not np.isfinite(value):
+                raise ValueError(f"{name} must be finite")
+        if not 0 <= self.epsilon <= 1:
+            raise ValueError("epsilon must be in [0, 1]")
+        if self.scale_multiplier <= 1:
+            raise ValueError("scale_multiplier must exceed one")
+        if self.scope not in ("cell", "unit"):
+            raise ValueError("scope must be 'cell' or 'unit'")
+
+    def shocks(
+        self, shape: tuple[int, int], rng: np.random.Generator, *, scale: float
+    ) -> Draw:
+        """Draw additive shocks only, given a clean SD. Zero epsilon consumes no RNG."""
+        n, t = shape
+        integer("n_units", n, minimum=1)
+        integer("n_periods", t, minimum=1)
+        if isinstance(scale, bool) or not isinstance(scale, Real):
+            raise TypeError("scale must be a real number")
+        _finite_nonnegative("scale", scale)
+        _check_contamination(self, scale)
+        size = (n, 1) if self.scope == "unit" else (n, t)
+        if self.epsilon:
+            k = float(self.scale_multiplier)
+            sd = float(scale) * (np.sqrt(k - 1) * np.sqrt(k + 1))
+            mask = rng.random(size) < self.epsilon
+            shocks = np.where(mask, rng.normal(scale=sd, size=size), 0.0)
+        else:
+            mask = np.zeros(size, dtype=bool)
+            shocks = np.zeros(size)
+        return Draw(
+            np.broadcast_to(shocks, shape),
+            {
+                "mask": np.broadcast_to(mask, shape),
+                "epsilon": self.epsilon,
+                "scale_multiplier": self.scale_multiplier,
+                "scope": self.scope,
+                "scale": scale,
+            },
+        )
+
+
+def _check_contamination(law: HuberContamination | None, scale: float) -> None:
+    if law is None:
+        return
+    if not isinstance(law, HuberContamination):
+        raise TypeError("contamination must be HuberContamination or None")
+    if law.epsilon:
+        gross_sd = float(scale) * float(law.scale_multiplier)
+        if not 0 < gross_sd < float("inf"):
+            raise ValueError("active contamination requires a positive finite gross SD")
+
+
+def _innovations(
+    rng: np.random.Generator,
+    shape: tuple[int, int],
+    scale: float,
+    contamination: HuberContamination | None,
+) -> tuple[FloatMatrix, dict[str, Any]]:
+    clean = rng.normal(scale=scale, size=shape)
+    if contamination is None or contamination.epsilon == 0:
+        return clean, {}
+    draw = contamination.shocks(shape, rng, scale=scale)
+    truth = {**draw.metadata, "clean_innovations": clean, "shocks": draw.values}
+    return clean + draw.values, {"contamination": truth}
+
+
+@dataclass(frozen=True, slots=True)
 class TwoWayFixedEffects(Outcome):
     """Gaussian additive unit and time factors plus idiosyncratic noise.
 
@@ -56,12 +141,14 @@ class TwoWayFixedEffects(Outcome):
     unit_effect_scale: float = 1.0
     time_effect_scale: float = 1.0
     noise_scale: float = 0.0
+    contamination: HuberContamination | None = None
 
     def __post_init__(self) -> None:
         for name in ("unit_effect_scale", "time_effect_scale", "noise_scale"):
             value = getattr(self, name)
             if not np.isfinite(value) or value < 0.0:
                 raise ValueError(f"{name} must be finite and nonnegative")
+        _check_contamination(self.contamination, self.noise_scale)
 
     def generate(self, context: SimulationContext, rng: np.random.Generator) -> Draw:
         unit_effects = rng.normal(
@@ -72,9 +159,11 @@ class TwoWayFixedEffects(Outcome):
             scale=self.time_effect_scale,
             size=context.dimensions.n_periods,
         )
-        errors = rng.normal(
-            scale=self.noise_scale,
-            size=(context.dimensions.n_units, context.dimensions.n_periods),
+        errors, extra = _innovations(
+            rng,
+            (context.dimensions.n_units, context.dimensions.n_periods),
+            self.noise_scale,
+            self.contamination,
         )
         values = unit_effects[:, None] + time_effects[None, :] + errors
         return Draw(
@@ -87,6 +176,7 @@ class TwoWayFixedEffects(Outcome):
                 "unit_effect_scale": self.unit_effect_scale,
                 "time_effect_scale": self.time_effect_scale,
                 "noise_scale": self.noise_scale,
+                **extra,
             },
         )
 
@@ -243,6 +333,7 @@ class LowRankFactors(Outcome):
     loading_mean: float = 0.0
     control_loading_mean: float | None = None
     treated_loading_mean: float | None = None
+    contamination: HuberContamination | None = None
 
     def __post_init__(self) -> None:
         integer("rank", self.rank, minimum=None)
@@ -250,6 +341,7 @@ class LowRankFactors(Outcome):
             raise ValueError("rank must be positive")
         for name in ("loading_scale", "factor_scale", "noise_scale"):
             _finite_nonnegative(name, getattr(self, name))
+        _check_contamination(self.contamination, self.noise_scale)
         if self.distribution not in {"normal", "uniform"}:
             raise ValueError("distribution must be 'normal' or 'uniform'")
         means = (
@@ -289,9 +381,8 @@ class LowRankFactors(Outcome):
                 size=(context.dimensions.n_periods, self.rank),
             )
         signal = loadings @ factors.T
-        errors = rng.normal(
-            scale=self.noise_scale,
-            size=(context.dimensions.n_units, context.dimensions.n_periods),
+        errors, extra = _innovations(
+            rng, signal.shape, self.noise_scale, self.contamination
         )
         return Draw(
             signal + errors,
@@ -303,6 +394,7 @@ class LowRankFactors(Outcome):
                 "factors": factors,
                 "signal": signal,
                 "errors": errors,
+                **extra,
             },
         )
 
@@ -402,6 +494,7 @@ class ARMA(Outcome):
     ma_coefficients: Sequence[float] = ()
     innovation_scale: float = 1.0
     burn_in: int = 100
+    contamination: HuberContamination | None = None
 
     def __post_init__(self) -> None:
         integer("burn_in", self.burn_in, minimum=None)
@@ -410,6 +503,7 @@ class ARMA(Outcome):
         if not np.all(np.isfinite(ar)) or not np.all(np.isfinite(ma)):
             raise ValueError("ARMA coefficients must be finite")
         _finite_nonnegative("innovation_scale", self.innovation_scale)
+        _check_contamination(self.contamination, self.innovation_scale)
         if self.burn_in < 0:
             raise ValueError("burn_in must be nonnegative")
         object.__setattr__(self, "ar_coefficients", ar)
@@ -419,9 +513,11 @@ class ARMA(Outcome):
         ar = np.asarray(self.ar_coefficients, dtype=float)
         ma = np.asarray(self.ma_coefficients, dtype=float)
         total = context.dimensions.n_periods + self.burn_in
-        innovations = rng.normal(
-            scale=self.innovation_scale,
-            size=(context.dimensions.n_units, total),
+        innovations, extra = _innovations(
+            rng,
+            (context.dimensions.n_units, total),
+            self.innovation_scale,
+            self.contamination,
         )
         paths = np.zeros_like(innovations)
         for period in range(total):
@@ -440,6 +536,7 @@ class ARMA(Outcome):
                 "ar_coefficients": ar,
                 "ma_coefficients": ma,
                 "innovations": innovations,
+                **extra,
             },
         )
 
@@ -454,6 +551,7 @@ class RandomARMA(Outcome):
     ma_bound: float = 0.5
     innovation_scale: float = 1.0
     burn_in: int = 100
+    contamination: HuberContamination | None = None
 
     def __post_init__(self) -> None:
         integer("max_ar_order", self.max_ar_order, minimum=None)
@@ -463,6 +561,7 @@ class RandomARMA(Outcome):
             raise ValueError("maximum ARMA orders must be positive")
         for name in ("ar_bound", "ma_bound", "innovation_scale"):
             _finite_nonnegative(name, getattr(self, name))
+        _check_contamination(self.contamination, self.innovation_scale)
         if self.burn_in < 0:
             raise ValueError("burn_in must be nonnegative")
 
@@ -483,6 +582,7 @@ class RandomARMA(Outcome):
             tuple(ma),
             innovation_scale=self.innovation_scale,
             burn_in=self.burn_in,
+            contamination=self.contamination,
         ).generate(context, rng)
         return Draw(
             draw.values,

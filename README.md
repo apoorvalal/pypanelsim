@@ -103,6 +103,53 @@ fractions. The latter two use a logit link. The observation law generates
 untreated outcomes. A nonzero additive treatment effect can move observed
 outcomes outside this support.
 
+## Rare outliers in continuous innovations
+
+To stress-test an estimator, keep the assignment and factors fixed and widen
+the noise distribution in 1% of cells.
+
+```python
+from dataclasses import replace
+from pypanelsim import Design, assignments, outcomes
+
+model = outcomes.LowRankFactors(rank=2, noise_scale=0.5)
+design = Design(
+    n_units=100,
+    n_periods=20,
+    assignment=assignments.RandomCohort(n_treated=20, adoption_period=12),
+    outcome=model,
+)
+law = outcomes.HuberContamination(epsilon=0.01, scale_multiplier=6)
+clean = design.simulate(seed=42)
+noisy = design.replace(outcome=replace(model, contamination=law)).simulate(seed=42)
+truth = noisy.metadata["outcome"]["contamination"]
+print(truth["mask"].sum())
+```
+
+For clean noise SD $\sigma>0$ and multiplier $k>1$, each innovation follows
+$(1-\epsilon)N(0,\sigma^2)+\epsilon N(0,k^2\sigma^2)$. A selected cell
+keeps its clean draw and gains an independent Gaussian shock with variance
+$(k^2-1)\sigma^2$. The mixture increases total variance. With `scope="unit"`,
+one indicator and one signed shock persist across all dates for each unit.
+The clean idiosyncratic draws still vary by date.
+
+- `TwoWayFixedEffects` and `LowRankFactors` use `noise_scale` for level noise.
+  For independent measurement noise on a continuous signal, add
+  `outcomes.ARMA(ar_coefficients=(), burn_in=0, innovation_scale=0.5, contamination=law)`
+  as the last component. With dynamics, shocks enter the ARMA recursion,
+  including burn-in, and can affect later dates. `RandomARMA` works the same way.
+- For counts, binary outcomes or fractions, put the contaminated component
+  **inside** `LinkedOutcome`, before sampling. Never add it to realized links.
+  Assignment precedes outcome generation. Effects are added afterward.
+- `mask`, `clean_innovations` and `shocks` are simulation truth. Apply any
+  observation mask separately and keep the shock labels out of model inputs.
+  Custom generators can draw only the increments with
+  `law.shocks((n, t), rng, scale=sigma)`.
+- Omitting contamination or setting `epsilon=0` preserves draws and metadata.
+  With positive rates, use `simulate(seed=...)` to pair assignment and effect
+  streams. Extra draws advance the outcome stream, including later components
+  and link sampling. Passing one shared `rng` also advances the effect stream.
+
 ## Matched treatment effects
 
 Compare a time-varying effect with a constant effect that has the same ATT.
