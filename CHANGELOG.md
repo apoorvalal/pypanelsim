@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add opt-in cell and persistent unit shocks via `outcomes.HuberContamination`
+  for fixed effects, low-rank factors and ARMA innovations.
+
 - Add Bernoulli, beta, Poisson and negative binomial sampling from latent
   panels via `outcomes.ObservationLaw` and `outcomes.LinkedOutcome`.
 - Add `effects.Calibrated` to set treated-cell ATT and RMS targets and
